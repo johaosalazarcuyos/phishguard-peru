@@ -62,6 +62,25 @@ class MensajesTest {
     }
 
     @Test
+    void unaSenalDeGravedadMediaTambienCambiaElIcono() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("60"),
+                LocalDate.of(2026, 10, 8), LocalTime.of(18, 40), "Pedro Cas*", "318", "39882858", "853"));
+        c.registrarSenales(List.of(new Senal(Senal.Tipo.COMPROBANTE_ANTIGUO, "El comprobante es de hace 6 días.")));
+
+        assertThat(Mensajes.comprobanteRegistrado(c)).startsWith("⚠️").contains("hace 6 días");
+    }
+
+    @Test
+    void imagenSinNingunDatoNoSeTrataComoComprobante() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(null, null, null, null, null, null, null, null));
+
+        String texto = Mensajes.comprobanteRegistrado(c);
+
+        assertThat(c.getEstado()).isEqualTo(EstadoComprobante.LECTURA_INSUFICIENTE);
+        assertThat(texto).contains("No encontré datos de un comprobante").doesNotContain("Recibimos tu comprobante");
+    }
+
+    @Test
     void desactivaLosEnlacesParaQueNoSePuedanTocar() {
         assertThat(Mensajes.desactivarEnlace("https://sunat-pagos.com/deuda")).isEqualTo("sunat-pagos[.]com/deuda");
         assertThat(Mensajes.desactivarEnlace("bit.ly/abc")).isEqualTo("bit[.]ly/abc");

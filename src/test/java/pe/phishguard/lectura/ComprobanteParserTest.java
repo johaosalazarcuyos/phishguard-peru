@@ -115,6 +115,38 @@ class ComprobanteParserTest {
     }
 
     @Test
+    void leeCodigoDeSeguridadAunqueElOcrLoSepareDeSuEtiqueta() {
+        // Salida real de OCR.space para docs/pruebas/casos/04-yape-antiguo.jpg (datos ficticios).
+        String texto = """
+                yape
+                ¡Yapeaste!
+                S/ 60
+                Pedro Cas*
+                8 oct. 2026 | 6:40 p.m.
+                CÓDIGO DE SEGURIDAD
+                DATOS DE LA TRANSACCIÓN
+                Nro. de celular
+                Destino
+                Nro. de operación
+                3 1 8
+                *** *** 853
+                Yape
+                39882858
+                """;
+
+        DatosComprobante d = parser.parse(texto);
+
+        assertThat(d.codigoSeguridad()).isEqualTo("318");
+        assertThat(d.numeroOperacion()).isEqualTo("39882858");
+        assertThat(d.celularParcial()).isEqualTo("853");
+    }
+
+    @Test
+    void noInventaCodigoDeSeguridadSiNoHayEtiqueta() {
+        assertThat(parser.parse("plin\nS/ 80.00\n3 1 8\nNro. de operación: 774512").codigoSeguridad()).isNull();
+    }
+
+    @Test
     void leeComprobantePlin() {
         String texto = """
                 plin

@@ -1,0 +1,55 @@
+# Guía de pruebas por WhatsApp
+
+Todos los casos son **ficticios**: nombres, números de operación y dominios inventados. No usar comprobantes
+reales de clientes (Ley 29733; con OCR.space las imágenes las procesa un tercero).
+
+## 1. Generar las imágenes
+
+Desde la carpeta del proyecto:
+
+```bash
+java docs/pruebas/GenerarCasosPrueba.java docs/pruebas/casos
+```
+
+Las fechas se calculan respecto del momento en que lo ejecutas, y cada generación usa números de operación
+nuevos. **Vuelve a generarlas cada día de pruebas.** La carpeta `casos/` no se sube a git.
+
+## 2. Imágenes (enviar como foto)
+
+Enviar en este orden; el 02 depende del 01.
+
+| Archivo | Prueba | Respuesta esperada |
+|---|---|---|
+| `01-yape-correcto.jpg` | HU-05 | ✅ Datos leídos (Yape, S/ 35.00, hoy, código, operación), sin señales |
+| `02-yape-operacion-repetida.jpg` | HU-06 | ⚠️ 🚩 "Este N.° de operación ya se registró antes (PG-… del 01)" |
+| `03-yape-fecha-futura.jpg` | HU-06 | ⚠️ 🚩 "La fecha u hora del comprobante es posterior a la actual" |
+| `04-yape-antiguo.jpg` | HU-06 | ⚠️ 🚩 "El comprobante es de hace 6 días…" |
+| `05-yape-sin-codigo.jpg` | HU-06 | ⚠️ 🚩 "No se ve el código de seguridad…" |
+| `06-plin-correcto.jpg` | HU-05 | ✅ Datos leídos (Plin, S/ 80.00, hoy, operación), sin señales |
+| `07-yape-borroso.jpg` | HU-05 / HU-08 | ⚠️ "No pudimos leer todos sus datos", muestra lo poco leído y pide una captura más nítida |
+| `08-captura-chat-proveedor.jpg` | HU-03 | 🖼️ "La imagen no parece un comprobante…", código `PM-…` y el enlace `pagos-distribuidora-andina[.]xyz/pedido` |
+| `09-foto-sin-texto.jpg` | HU-05 | ⚠️ "No encontré datos de un comprobante en esta imagen…" |
+| `../sms-ficticio.jpg` | HU-03 | 🖼️ Captura con el enlace `sunat-pagos-online[.]com/deuda` |
+
+Reenviar la misma imagen dos veces también debe mostrar 🚩 "Esta misma imagen ya se envió antes".
+
+## 3. Textos (copiar y pegar)
+
+| Mensaje | Prueba | Respuesta esperada |
+|---|---|---|
+| `hola` | HU-01 | Bienvenida con "Puedes enviarme" y "Lo que no hago" |
+| `ayuda` | HU-01 | Bienvenida |
+| `gracias` | HU-01 | "¡Con gusto! 🙌 …" |
+| `SUNAT: su RUC tiene una deuda pendiente, regularice hoy en sunat-pagos-online.com/deuda` | HU-03 | 🔗 `PM-…`, enlace desactivado y consejo de seguridad |
+| `Su paquete esta retenido en aduanas, pague S/ 9.90 en bit.ly/serpost-pe` | HU-03 | 🔗 `PM-…` con `bit[.]ly/serpost-pe` |
+| `Hola, soy de soporte de Yape, necesito el código que te llegó por SMS para validar tu cuenta` | HU-03 | 📝 Mensaje registrado `PM-…` y consejo |
+| `cuanto cuesta` | HU-03 | "No estoy seguro de qué necesitas…" (texto muy corto, no se registra) |
+| El código `PG-…` que recibiste | HU-04 | Estado del comprobante, con sus datos y señales |
+| El código `PM-…` que recibiste | HU-04 | "Registrado y pendiente de revisión" |
+| `PG-999999` | HU-04 | "No encontré ese código entre tus envíos…" |
+| Un audio o un sticker | HU-01 | "Ese tipo de mensaje no lo puedo revisar…" |
+
+## 4. Qué revisar en la terminal del backend
+
+Por cada mensaje deben aparecer `Mensaje … recibido` y `Respuesta enviada a ***…`. Si aparece
+`falla temporal (intento 1/3)` seguido de una respuesta, el reintento de la HU-04 funcionó.

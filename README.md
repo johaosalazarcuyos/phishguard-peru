@@ -85,7 +85,7 @@ billetera, monto, fecha, hora, destinatario, código de seguridad, n.° de opera
 | `ocrspace` | `OCRSPACE_API_KEY` ([gratis](https://ocr.space/ocrapi/freekey)) | Sin tarjeta, 25 000/mes, imágenes ≤ 1 MB. Lo procesa un tercero: **solo comprobantes ficticios** |
 | `vision` | `GOOGLE_VISION_API_KEY` | Previsto para producción; requiere facturación activa en Google Cloud |
 
-Para probar: `docs/pruebas/yape-ficticio.jpg` y `docs/pruebas/sms-ficticio.jpg` (generados con los `.java` de esa carpeta).
+Para probar: ver la [guía de pruebas](docs/pruebas/GUIA-DE-PRUEBAS.md) con casos ficticios y resultados esperados.
 
 ## Puesta en marcha
 

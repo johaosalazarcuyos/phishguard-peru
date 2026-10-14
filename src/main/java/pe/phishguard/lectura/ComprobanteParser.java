@@ -39,6 +39,7 @@ public class ComprobanteParser {
     private static final Pattern OPERACION = Pattern.compile(
             "(?:nro\\.?|n\\.?\\s*[°º]|numero|n[uú]m\\.?)\\s*de\\s*operacion\\s*:?\\s*(\\d{5,})");
     private static final Pattern SOLO_DIGITOS = Pattern.compile("^\\d{6,12}$");
+    private static final Pattern DIGITOS_ESPACIADOS = Pattern.compile("^(\\d)\\s+(\\d)\\s+(\\d)$");
     private static final Pattern CELULAR = Pattern.compile("\\*{3}\\s*\\*{3}\\s*(\\d{3})");
     private static final List<String> PALABRAS_CLAVE = List.of(
             "yape", "plin", "codigo", "seguridad", "datos", "transaccion", "operacion", "celular", "destino",
@@ -59,7 +60,7 @@ public class ComprobanteParser {
                 fecha(normal),
                 hora(normal),
                 destinatario(lineas),
-                codigoSeguridad(normal),
+                codigoSeguridad(normal, lineas),
                 numeroOperacion(normal, lineas),
                 celular(original));
     }
@@ -138,9 +139,30 @@ public class ComprobanteParser {
         return null;
     }
 
-    private static String codigoSeguridad(String t) {
+    private static String codigoSeguridad(String t, List<String> lineas) {
         Matcher m = CODIGO_SEGURIDAD.matcher(t);
-        return m.find() ? m.group(1) + m.group(2) + m.group(3) : null;
+        if (m.find()) {
+            return m.group(1) + m.group(2) + m.group(3);
+        }
+        if (!t.contains("codigo de seguridad")) {
+            return null;
+        }
+        // Respaldo: el OCR separó etiqueta y valor. Yape muestra el código en tres recuadros, que el OCR lee como
+        // "3 1 8" en una línea o como tres líneas de un dígito.
+        for (int i = 0; i < lineas.size(); i++) {
+            Matcher espaciado = DIGITOS_ESPACIADOS.matcher(lineas.get(i));
+            if (espaciado.matches()) {
+                return espaciado.group(1) + espaciado.group(2) + espaciado.group(3);
+            }
+            if (i + 2 < lineas.size() && esDigito(lineas.get(i)) && esDigito(lineas.get(i + 1)) && esDigito(lineas.get(i + 2))) {
+                return lineas.get(i) + lineas.get(i + 1) + lineas.get(i + 2);
+            }
+        }
+        return null;
+    }
+
+    private static boolean esDigito(String linea) {
+        return linea.length() == 1 && Character.isDigit(linea.charAt(0));
     }
 
     private static String numeroOperacion(String t, List<String> lineas) {

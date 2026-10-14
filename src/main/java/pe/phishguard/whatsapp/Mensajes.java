@@ -1,7 +1,7 @@
 package pe.phishguard.whatsapp;
 
 import pe.phishguard.comprobante.Comprobante;
-import pe.phishguard.comprobante.Senal;
+import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.config.TiempoConfig;
 import pe.phishguard.consulta.Consulta;
 
@@ -57,7 +57,14 @@ public final class Mensajes {
 
     /** Respuesta tras registrar el comprobante, según lo que se pudo leer (HU-05). */
     public static String comprobanteRegistrado(Comprobante c) {
-        boolean alerta = c.listaSenales().stream().anyMatch(Senal::esAlta);
+        boolean alerta = !c.listaSenales().isEmpty();
+        if (c.getEstado() == EstadoComprobante.LECTURA_INSUFICIENTE && datosLeidos(c).isEmpty()) {
+            return """
+                    ⚠️ No encontré datos de un comprobante en esta imagen (código %s).
+                    Si es un comprobante de Yape o Plin, envía una captura más nítida y completa. \
+                    Si es otra cosa, cuéntame qué necesitas revisar o escribe *ayuda*."""
+                    .formatted(c.codigo());
+        }
         return switch (c.getEstado()) {
             case LEIDO -> """
                     %s Recibimos tu comprobante (código %s).
