@@ -1,0 +1,122 @@
+package pe.phishguard.whatsapp;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.comprobante.ComprobanteService;
+import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
+import pe.phishguard.comprobante.ResultadoRecepcion;
+import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
+import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
+import pe.phishguard.whatsapp.dto.WebhookPayload.Text;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class MessageProcessorTest {
+
+    private static final Destinatario TELEFONO = new Destinatario("51987654321", null);
+
+    private ComprobanteService comprobanteService;
+    private WhatsAppClient whatsAppClient;
+    private MessageProcessor processor;
+
+    @BeforeEach
+    void setUp() {
+        comprobanteService = mock(ComprobanteService.class);
+        whatsAppClient = mock(WhatsAppClient.class);
+        processor = new MessageProcessor(comprobanteService, whatsAppClient);
+    }
+
+    @Test
+    void respondeConCodigoCuandoSeRegistraLaImagen() {
+        Comprobante comprobante = mock(Comprobante.class);
+        when(comprobante.codigo()).thenReturn("PG-000007");
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Registrado(comprobante));
+
+        processor.process(imagen("image", "image/jpeg"), "Rosa");
+
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("PG-000007"));
+    }
+
+    @Test
+    void aceptaImagenReenviadaComoDocumento() {
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Duplicado());
+
+        processor.process(imagen("document", "image/png"), null);
+
+        verify(comprobanteService).recibir(any());
+        verify(whatsAppClient, never()).sendText(any(), any());
+    }
+
+    @Test
+    void enviaBienvenidaAnteUnTexto() {
+        var texto = new Message("wamid.T", "51987654321", null, "1760425200", "text", new Text("hola"), null, null);
+
+        processor.process(texto, null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.BIENVENIDA);
+        verify(comprobanteService, never()).recibir(any());
+    }
+
+    @Test
+    void respondeAUsuarioSinTelefonoUsandoSuIdentificador() {
+        var texto = new Message("wamid.U", null, "PE.1234567890123456", "1760425200", "text", new Text("hola"), null, null);
+
+        processor.process(texto, null);
+
+        verify(whatsAppClient).sendText(new Destinatario(null, "PE.1234567890123456"), Mensajes.BIENVENIDA);
+    }
+
+    @Test
+    void registraImagenDeUsuarioSinTelefono() {
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Duplicado());
+        var media = new Media("MEDIA1", "image/jpeg", "x", null, null);
+        var imagen = new Message("wamid.UI", null, "PE.1234567890123456", "1760425200", "image", null, media, null);
+
+        processor.process(imagen, "Johao");
+
+        verify(comprobanteService).recibir(argThat((SolicitudRecepcion s) ->
+                s.telefono() == null && "PE.1234567890123456".equals(s.userId())));
+    }
+
+    @Test
+    void ignoraMensajeSinRemitente() {
+        var texto = new Message("wamid.N", null, null, "1760425200", "text", new Text("hola"), null, null);
+
+        processor.process(texto, null);
+
+        verify(whatsAppClient, never()).sendText(any(), any());
+    }
+
+    @Test
+    void avisaCuandoElTipoNoEsSoportado() {
+        var audio = new Message("wamid.A", "51987654321", null, "1760425200", "audio", null, null, null);
+
+        processor.process(audio, null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.TIPO_NO_SOPORTADO);
+    }
+
+    @Test
+    void pideReenvioSiFallaLaRecepcion() {
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Fallido(mock(Comprobante.class)));
+
+        processor.process(imagen("image", "image/jpeg"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.ERROR_RECEPCION);
+    }
+
+    private static Message imagen(String type, String mime) {
+        var media = new Media("MEDIA1", mime, "x", null, null);
+        return "image".equals(type)
+                ? new Message("wamid.I", "51987654321", null, "1760425200", type, null, media, null)
+                : new Message("wamid.D", "51987654321", null, "1760425200", type, null, null, media);
+    }
+}
