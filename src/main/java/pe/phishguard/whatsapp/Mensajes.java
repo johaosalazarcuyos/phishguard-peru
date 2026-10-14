@@ -1,6 +1,7 @@
 package pe.phishguard.whatsapp;
 
 import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.comprobante.Senal;
 import pe.phishguard.config.TiempoConfig;
 import pe.phishguard.consulta.Consulta;
 
@@ -56,21 +57,33 @@ public final class Mensajes {
 
     /** Respuesta tras registrar el comprobante, según lo que se pudo leer (HU-05). */
     public static String comprobanteRegistrado(Comprobante c) {
+        boolean alerta = c.listaSenales().stream().anyMatch(Senal::esAlta);
         return switch (c.getEstado()) {
             case LEIDO -> """
-                    ✅ Recibimos tu comprobante (código %s).
+                    %s Recibimos tu comprobante (código %s).
                     Esto es lo que se ve en la imagen:
                     %s
-                    Estos datos se leyeron de la captura; no confirman que el pago exista. %s"""
-                    .formatted(c.codigo(), datosLeidos(c), AVISO_CONFIRMACION);
+                    %sEstos datos se leyeron de la captura; no confirman que el pago exista. %s"""
+                    .formatted(alerta ? "⚠️" : "✅", c.codigo(), datosLeidos(c), bloqueSenales(c), AVISO_CONFIRMACION);
             case LECTURA_INSUFICIENTE -> """
                     ⚠️ Recibimos tu comprobante (código %s), pero no pudimos leer todos sus datos.
-                    %s
+                    %s%s
                     Si puedes, envía una captura más nítida y completa del comprobante. %s"""
                     .formatted(c.codigo(), datosLeidos(c).isEmpty() ? "" : "Pudimos leer:\n" + datosLeidos(c) + "\n",
-                            AVISO_CONFIRMACION);
-            default -> COMPROBANTE_RECIBIDO.formatted(c.codigo());
+                            bloqueSenales(c), AVISO_CONFIRMACION);
+            default -> COMPROBANTE_RECIBIDO.formatted(c.codigo()) + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c));
         };
+    }
+
+    /** HU-06: inconsistencias encontradas. Son señales para revisar, no la conclusión de que hay fraude. */
+    static String bloqueSenales(Comprobante c) {
+        var senales = c.listaSenales();
+        if (senales.isEmpty()) {
+            return "";
+        }
+        var sb = new StringBuilder("🚩 *Señales a revisar:*\n");
+        senales.forEach(s -> sb.append("• ").append(s.detalle()).append('\n'));
+        return sb.append("Con estas señales, confirma sí o sí el abono en la app antes de entregar el producto.\n").toString();
     }
 
     private static final String CONSEJO_SEGURIDAD = """
@@ -103,7 +116,8 @@ public final class Mensajes {
     public static String estadoComprobante(Comprobante c) {
         String estado = switch (c.getEstado()) {
             case RECIBIDO -> "📥 Recibido. La imagen está guardada, pero no se leyeron sus datos automáticamente.";
-            case LEIDO -> "✅ Leído. Estos son los datos que se ven en la imagen:\n" + datosLeidos(c);
+            case LEIDO -> "✅ Leído. Estos son los datos que se ven en la imagen:\n" + datosLeidos(c)
+                    + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c).stripTrailing());
             case LECTURA_INSUFICIENTE -> "⚠️ Leído a medias: faltan datos clave. Envía una captura más nítida y completa.";
             case NO_ES_COMPROBANTE -> "🖼️ No era un comprobante; se registró como captura de un mensaje.";
             case ERROR_RECEPCION -> "❌ No se pudo recibir la imagen. Vuelve a enviarla, por favor.";

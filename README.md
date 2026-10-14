@@ -7,9 +7,56 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 
 | HU | Descripción | Estado |
 |---|---|---|
+| HU-01 | Definir bienvenida y alcance del asistente | ✅ Implementada |
 | HU-02 | Recibir comprobantes Yape/Plin por WhatsApp | ✅ Implementada |
-| HU-01 | Bienvenida y alcance | Mínima: responde a cualquier texto |
+| HU-03 | Recibir mensajes, enlaces y capturas sospechosas | ✅ Implementada (el análisis del enlace es HU-09/HU-10) |
+| HU-04 | Gestionar estado, error y reintento | ✅ Implementada |
 | HU-05 | Extraer datos visibles del comprobante | ✅ Implementada (OCR.space o Google Cloud Vision) |
+| HU-06 | Detectar inconsistencias de formato y datos | ✅ Implementada |
+
+### Definición de terminado (SCRUM-03)
+
+Una historia se considera terminada cuando:
+
+1. Cumple sus criterios de aceptación.
+2. Tiene pruebas automáticas y `./mvnw test` pasa completo.
+3. Se probó de punta a punta por WhatsApp con el número de prueba, usando solo datos ficticios.
+4. Ningún mensaje da a entender que un pago está confirmado.
+5. No sube credenciales ni datos personales al repositorio (`.env`, `data/`, `storage/` excluidos).
+6. Está en un commit con el código de la HU en el mensaje y el README actualizado.
+
+### HU-01 — Bienvenida y alcance
+
+La bienvenida explica qué revisa el asistente (comprobantes, enlaces y mensajes sospechosos) y qué no hace
+(no confirma pagos, no bloquea, no revisa audios ni videos). Se envía en el primer contacto o ante "hola",
+"ayuda", "menú"…; a "gracias" u "ok" se responde brevemente.
+
+### HU-03 — Mensajes, enlaces y capturas sospechosas
+
+- Detecta enlaces con y sin `https://` (`bit.ly/…`, `dominio.com/…`) y registra la consulta (`PM-000001`) como
+  `MENSAJE`, `ENLACE` o `CAPTURA`.
+- Una imagen con bastante texto y sin datos de pago se trata como captura de un mensaje (`NO_ES_COMPROBANTE`).
+- La respuesta muestra los enlaces "desactivados" (`dominio[.]com`) y un consejo de seguridad.
+
+### HU-04 — Estado, error y reintento
+
+- Reintentos con espera creciente ante fallas temporales (red, 5xx, 429) en Meta y en el OCR; tiempos máximos
+  en todas las llamadas externas.
+- El trabajador consulta un envío escribiendo su código (`PG-000066`, `estado PM-4`); solo ve los suyos.
+- "Visto" e indicador de "escribiendo…" mientras se procesa.
+
+### HU-06 — Inconsistencias
+
+Señales que se muestran al trabajador (no son una conclusión de fraude):
+
+| Señal | Gravedad |
+|---|---|
+| N.° de operación ya registrado en otro comprobante | Alta |
+| Imagen idéntica a otra ya enviada | Alta |
+| Fecha u hora posterior a la actual (tolerancia 10 min) | Alta |
+| Monto no válido (cero o negativo) | Alta |
+| Comprobante de hace más de un día | Media |
+| Yape sin código de seguridad (con lectura completa) | Media |
 
 ### HU-02 — Criterios de aceptación cubiertos
 
@@ -131,13 +178,16 @@ Imágenes: `storage/comprobantes/AAAA/MM/`.
 ## Estructura
 
 ```
-whatsapp/     webhook, firma, cliente Cloud API, procesamiento y textos de respuesta
-comprobante/  entidad, repositorio, servicio de recepción y almacenamiento de archivos
-config/       propiedades (whatsapp.*, phishguard.*)
+whatsapp/     webhook, firma, cliente Cloud API, procesamiento, clasificación de textos y respuestas
+comprobante/  comprobantes: entidad, recepción, almacenamiento e inconsistencias (HU-06)
+lectura/      OCR (OCR.space / Google Vision) y lectura de datos del comprobante (HU-05)
+consulta/     mensajes, enlaces y capturas sospechosas (HU-03)
+contacto/     primer contacto de cada usuario (HU-01)
+config/       propiedades, reloj (America/Lima), clientes HTTP y reintentos (HU-04)
 ```
 
 ## Pendiente para siguientes HU
 
-- HU-04: reintentos automáticos de descarga y estados intermedios.
-- HU-03: texto con enlaces y códigos QR (hoy cualquier texto recibe la bienvenida).
+- HU-09/HU-10: análisis de enlaces (lista blanca de dominios, reputación) y señales de phishing.
+- Lectura de códigos QR dentro de las imágenes.
 - Datos personales (Ley 29733): definir el tiempo de conservación de imágenes y números.

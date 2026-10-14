@@ -16,6 +16,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "comprobante")
@@ -95,7 +98,27 @@ public class Comprobante {
     @Column(length = 3)
     private String celularParcial;
 
+    /** Inconsistencias detectadas (HU-06), una por línea con el formato "TIPO|detalle". */
+    @Column(length = 1500)
+    private String senales;
+
     protected Comprobante() {
+    }
+
+    public void registrarSenales(List<Senal> lista) {
+        this.senales = lista.isEmpty() ? null : lista.stream()
+                .map(s -> s.tipo().name() + "|" + s.detalle())
+                .collect(Collectors.joining("\n"));
+    }
+
+    public List<Senal> listaSenales() {
+        if (senales == null || senales.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(senales.split("\n"))
+                .map(linea -> linea.split("\\|", 2))
+                .map(p -> new Senal(Senal.Tipo.valueOf(p[0]), p.length > 1 ? p[1] : ""))
+                .toList();
     }
 
     public Comprobante(String waMessageId, String telefono, String userId, String nombreRemitente,

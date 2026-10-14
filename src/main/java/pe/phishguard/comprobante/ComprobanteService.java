@@ -25,14 +25,17 @@ public class ComprobanteService {
     private final WhatsAppClient whatsAppClient;
     private final ArchivoStorage storage;
     private final LecturaService lecturaService;
+    private final DetectorInconsistencias detector;
     private final long maxBytes;
 
     public ComprobanteService(ComprobanteRepository repository, WhatsAppClient whatsAppClient,
-                              ArchivoStorage storage, LecturaService lecturaService, StorageProperties props) {
+                              ArchivoStorage storage, LecturaService lecturaService,
+                              DetectorInconsistencias detector, StorageProperties props) {
         this.repository = repository;
         this.whatsAppClient = whatsAppClient;
         this.storage = storage;
         this.lecturaService = lecturaService;
+        this.detector = detector;
         this.maxBytes = props.maxImageBytes();
     }
 
@@ -79,6 +82,9 @@ public class ComprobanteService {
             return new ResultadoRecepcion.Fallido(repository.save(comprobante));
         }
         lecturaService.leer(contenido, mimeType).ifPresent(l -> comprobante.registrarLectura(l.texto(), l.datos()));
+        if (comprobante.getEstado() != EstadoComprobante.NO_ES_COMPROBANTE) {
+            comprobante.registrarSenales(detector.detectar(comprobante));
+        }
         return new ResultadoRecepcion.Registrado(repository.save(comprobante));
     }
 

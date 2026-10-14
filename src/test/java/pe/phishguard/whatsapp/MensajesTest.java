@@ -3,6 +3,7 @@ package pe.phishguard.whatsapp;
 import org.junit.jupiter.api.Test;
 import pe.phishguard.comprobante.Comprobante;
 import pe.phishguard.comprobante.EstadoComprobante;
+import pe.phishguard.comprobante.Senal;
 import pe.phishguard.consulta.Consulta;
 import pe.phishguard.consulta.TipoConsulta;
 import pe.phishguard.lectura.Billetera;
@@ -46,6 +47,18 @@ class MensajesTest {
 
         assertThat(texto).contains("no pudimos leer todos sus datos").contains("• Monto: S/ 20.00")
                 .contains("captura más nítida");
+    }
+
+    @Test
+    void muestraLasSenalesYCambiaElIconoSiHayUnaAlerta() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"),
+                LocalDate.of(2026, 10, 12), LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853"));
+        c.registrarSenales(List.of(new Senal(Senal.Tipo.OPERACION_REPETIDA, "Este N.° de operación ya se registró antes (PG-000003).")));
+
+        String texto = Mensajes.comprobanteRegistrado(c);
+
+        assertThat(texto).startsWith("⚠️").contains("Señales a revisar").contains("PG-000003")
+                .contains("confirma sí o sí el abono");
     }
 
     @Test

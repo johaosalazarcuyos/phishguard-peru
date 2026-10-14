@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +36,7 @@ class ComprobanteServiceTest {
     private ComprobanteRepository repository;
     private WhatsAppClient whatsAppClient;
     private LecturaService lecturaService;
+    private DetectorInconsistencias detector;
     private ComprobanteService service;
 
     @BeforeEach
@@ -45,7 +47,9 @@ class ComprobanteServiceTest {
         when(repository.save(any(Comprobante.class))).thenAnswer(inv -> inv.getArgument(0));
         when(lecturaService.leer(any(), any())).thenReturn(Optional.empty());
         var props = new StorageProperties(tempDir.toString(), 1024);
-        service = new ComprobanteService(repository, whatsAppClient, new ArchivoStorage(props), lecturaService, props);
+        detector = mock(DetectorInconsistencias.class);
+        when(detector.detectar(any())).thenReturn(List.of());
+        service = new ComprobanteService(repository, whatsAppClient, new ArchivoStorage(props), lecturaService, detector, props);
     }
 
     @Test
