@@ -6,12 +6,19 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.client.RestClientException;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.config.StorageProperties;
+import pe.phishguard.lectura.Billetera;
+import pe.phishguard.lectura.DatosComprobante;
+import pe.phishguard.lectura.LecturaService;
 import pe.phishguard.whatsapp.WhatsAppClient;
 import pe.phishguard.whatsapp.WhatsAppClient.DownloadedMedia;
 
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,15 +34,43 @@ class ComprobanteServiceTest {
 
     private ComprobanteRepository repository;
     private WhatsAppClient whatsAppClient;
+    private LecturaService lecturaService;
     private ComprobanteService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(ComprobanteRepository.class);
         whatsAppClient = mock(WhatsAppClient.class);
+        lecturaService = mock(LecturaService.class);
         when(repository.save(any(Comprobante.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(lecturaService.leer(any(), any())).thenReturn(Optional.empty());
         var props = new StorageProperties(tempDir.toString(), 1024);
-        service = new ComprobanteService(repository, whatsAppClient, new ArchivoStorage(props), props);
+        service = new ComprobanteService(repository, whatsAppClient, new ArchivoStorage(props), lecturaService, props);
+    }
+
+    @Test
+    void registraLosDatosLeidosPorOcr() {
+        when(whatsAppClient.downloadMedia("MEDIA1")).thenReturn(new DownloadedMedia(new byte[]{1}, "image/jpeg", 1L));
+        var datos = new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"), LocalDate.of(2026, 10, 12),
+                LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853");
+        when(lecturaService.leer(any(), any())).thenReturn(Optional.of(new LecturaService.Lectura("texto", datos)));
+
+        Comprobante c = ((ResultadoRecepcion.Registrado) service.recibir(solicitud())).comprobante();
+
+        assertThat(c.getEstado()).isEqualTo(EstadoComprobante.LEIDO);
+        assertThat(c.getMonto()).isEqualByComparingTo("1500");
+        assertThat(c.getNumeroOperacion()).isEqualTo("26043158");
+    }
+
+    @Test
+    void marcaLecturaInsuficienteSiFaltanDatosClave() {
+        when(whatsAppClient.downloadMedia("MEDIA1")).thenReturn(new DownloadedMedia(new byte[]{1}, "image/jpeg", 1L));
+        var datos = new DatosComprobante(null, null, null, null, null, null, null, null);
+        when(lecturaService.leer(any(), any())).thenReturn(Optional.of(new LecturaService.Lectura("", datos)));
+
+        Comprobante c = ((ResultadoRecepcion.Registrado) service.recibir(solicitud())).comprobante();
+
+        assertThat(c.getEstado()).isEqualTo(EstadoComprobante.LECTURA_INSUFICIENTE);
     }
 
     @Test

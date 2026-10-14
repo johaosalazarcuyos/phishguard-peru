@@ -57,7 +57,7 @@ public class MessageProcessor {
         switch (resultado) {
             case ResultadoRecepcion.Duplicado d -> log.info("Mensaje {} ya procesado; se ignora", message.id());
             case ResultadoRecepcion.Registrado r ->
-                    responder(remitente, Mensajes.COMPROBANTE_RECIBIDO.formatted(r.comprobante().codigo()));
+                    responder(remitente, Mensajes.comprobanteRegistrado(r.comprobante()));
             case ResultadoRecepcion.ArchivoInvalido a -> responder(remitente, Mensajes.ARCHIVO_INVALIDO);
             case ResultadoRecepcion.Fallido f -> responder(remitente, Mensajes.ERROR_RECEPCION);
         }

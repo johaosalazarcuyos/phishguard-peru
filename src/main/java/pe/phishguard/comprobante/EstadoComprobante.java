@@ -1,8 +1,12 @@
 package pe.phishguard.comprobante;
 
 public enum EstadoComprobante {
-    /** Imagen descargada y guardada; pendiente de análisis (HU-05/HU-06). */
+    /** Imagen descargada y guardada; sin lectura (OCR no configurado o fallido). */
     RECIBIDO,
+    /** OCR completado con monto, fecha e identificador de la operación (HU-05). */
+    LEIDO,
+    /** OCR completado, pero faltan datos clave: imagen borrosa, recortada o que no es un comprobante. */
+    LECTURA_INSUFICIENTE,
     /** No se pudo descargar o el archivo no es válido. */
     ERROR_RECEPCION
 }

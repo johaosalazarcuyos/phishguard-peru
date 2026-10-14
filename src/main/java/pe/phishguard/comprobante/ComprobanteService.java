@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import pe.phishguard.config.StorageProperties;
+import pe.phishguard.lectura.LecturaService;
 import pe.phishguard.whatsapp.WhatsAppClient;
 import pe.phishguard.whatsapp.WhatsAppClient.DownloadedMedia;
 
@@ -23,13 +24,15 @@ public class ComprobanteService {
     private final ComprobanteRepository repository;
     private final WhatsAppClient whatsAppClient;
     private final ArchivoStorage storage;
+    private final LecturaService lecturaService;
     private final long maxBytes;
 
     public ComprobanteService(ComprobanteRepository repository, WhatsAppClient whatsAppClient,
-                              ArchivoStorage storage, StorageProperties props) {
+                              ArchivoStorage storage, LecturaService lecturaService, StorageProperties props) {
         this.repository = repository;
         this.whatsAppClient = whatsAppClient;
         this.storage = storage;
+        this.lecturaService = lecturaService;
         this.maxBytes = props.maxImageBytes();
     }
 
@@ -75,6 +78,7 @@ public class ComprobanteService {
             comprobante.marcarError("Guardado fallido: " + e.getMessage());
             return new ResultadoRecepcion.Fallido(repository.save(comprobante));
         }
+        lecturaService.leer(contenido, mimeType).ifPresent(l -> comprobante.registrarLectura(l.texto(), l.datos()));
         return new ResultadoRecepcion.Registrado(repository.save(comprobante));
     }
 

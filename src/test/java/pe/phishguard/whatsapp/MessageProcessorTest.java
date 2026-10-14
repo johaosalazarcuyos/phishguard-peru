@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pe.phishguard.comprobante.Comprobante;
 import pe.phishguard.comprobante.ComprobanteService;
+import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
@@ -38,6 +39,7 @@ class MessageProcessorTest {
     void respondeConCodigoCuandoSeRegistraLaImagen() {
         Comprobante comprobante = mock(Comprobante.class);
         when(comprobante.codigo()).thenReturn("PG-000007");
+        when(comprobante.getEstado()).thenReturn(EstadoComprobante.RECIBIDO);
         when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Registrado(comprobante));
 
         processor.process(imagen("image", "image/jpeg"), "Rosa");

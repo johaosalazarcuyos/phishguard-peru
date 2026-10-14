@@ -1,0 +1,199 @@
+package pe.phishguard.lectura;
+
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Extrae los datos visibles de un comprobante Yape/Plin a partir del texto que devuelve el OCR.
+ * <p>
+ * El OCR no siempre respeta el orden visual (puede leer primero todas las etiquetas y luego los valores),
+ * por eso cada dato se busca primero junto a su etiqueta y, si no aparece, con una regla de respaldo.
+ */
+@Component
+public class ComprobanteParser {
+
+    private static final Map<String, Integer> MESES = Map.ofEntries(
+            Map.entry("ene", 1), Map.entry("feb", 2), Map.entry("mar", 3), Map.entry("abr", 4),
+            Map.entry("may", 5), Map.entry("jun", 6), Map.entry("jul", 7), Map.entry("ago", 8),
+            Map.entry("set", 9), Map.entry("sep", 9), Map.entry("oct", 10), Map.entry("nov", 11),
+            Map.entry("dic", 12));
+
+    private static final Pattern MONTO = Pattern.compile(
+            "S/\\.?\\s*(\\d{1,3}(?:[.,]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?!\\d)");
+    private static final Pattern FECHA_TEXTO = Pattern.compile(
+            "(\\d{1,2})\\s*(?:de\\s+)?(ene|feb|mar|abr|may|jun|jul|ago|set|sep|oct|nov|dic)[a-z]*\\.?\\s*(?:de\\s+)?(\\d{4})");
+    private static final Pattern FECHA_NUMERICA = Pattern.compile("(\\d{1,2})/(\\d{1,2})/(\\d{4})");
+    private static final Pattern HORA = Pattern.compile("(\\d{1,2}):(\\d{2})\\s*(?:([ap])\\.?\\s*m\\.?)?");
+    private static final Pattern CODIGO_SEGURIDAD = Pattern.compile("codigo de seguridad\\s*(\\d)\\s*(\\d)\\s*(\\d)(?!\\d)");
+    private static final Pattern OPERACION = Pattern.compile(
+            "(?:nro\\.?|n\\.?\\s*[°º]|numero|n[uú]m\\.?)\\s*de\\s*operacion\\s*:?\\s*(\\d{5,})");
+    private static final Pattern SOLO_DIGITOS = Pattern.compile("^\\d{6,12}$");
+    private static final Pattern CELULAR = Pattern.compile("\\*{3}\\s*\\*{3}\\s*(\\d{3})");
+    private static final List<String> PALABRAS_CLAVE = List.of(
+            "yape", "plin", "codigo", "seguridad", "datos", "transaccion", "operacion", "celular", "destino",
+            "fecha", "hora", "monto", "pago", "exitoso", "enviado");
+
+    public DatosComprobante parse(String textoOcr) {
+        if (textoOcr == null || textoOcr.isBlank()) {
+            return new DatosComprobante(null, null, null, null, null, null, null, null);
+        }
+        String original = textoOcr.replace("\r", "");
+        String normal = normalizar(original);
+        List<String> lineas = Arrays.stream(original.split("\n")).map(String::trim).filter(l -> !l.isEmpty()).toList();
+
+        BigDecimal monto = monto(original);
+        return new DatosComprobante(
+                billetera(normal),
+                monto,
+                fecha(normal),
+                hora(normal),
+                destinatario(lineas),
+                codigoSeguridad(normal),
+                numeroOperacion(normal, lineas),
+                celular(original));
+    }
+
+    private static Billetera billetera(String t) {
+        if (t.contains("yapeaste") || t.contains("te yapearon") || t.contains("yapeo")) {
+            return Billetera.YAPE;
+        }
+        boolean yape = t.contains("yape");
+        boolean plin = t.contains("plin");
+        if (plin && !yape) {
+            return Billetera.PLIN;
+        }
+        return yape ? Billetera.YAPE : null;
+    }
+
+    private static BigDecimal monto(String t) {
+        Matcher m = MONTO.matcher(t);
+        return m.find() ? normalizarMonto(m.group(1)) : null;
+    }
+
+    /** En Perú se usa coma de miles y punto decimal ("1,500.50"); se toleran variantes del OCR. */
+    static BigDecimal normalizarMonto(String valor) {
+        int ultimoPunto = valor.lastIndexOf('.');
+        int ultimaComa = valor.lastIndexOf(',');
+        String limpio;
+        if (ultimoPunto >= 0 && ultimaComa >= 0) {
+            char decimal = ultimoPunto > ultimaComa ? '.' : ',';
+            char miles = decimal == '.' ? ',' : '.';
+            limpio = valor.replace(String.valueOf(miles), "").replace(decimal, '.');
+        } else if (ultimoPunto >= 0 || ultimaComa >= 0) {
+            int pos = Math.max(ultimoPunto, ultimaComa);
+            char sep = valor.charAt(pos);
+            boolean esMiles = valor.length() - pos - 1 == 3;
+            limpio = esMiles ? valor.replace(String.valueOf(sep), "") : valor.replace(sep, '.');
+        } else {
+            limpio = valor;
+        }
+        try {
+            return new BigDecimal(limpio);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static LocalDate fecha(String t) {
+        try {
+            Matcher m = FECHA_TEXTO.matcher(t);
+            if (m.find()) {
+                return LocalDate.of(Integer.parseInt(m.group(3)), MESES.get(m.group(2)), Integer.parseInt(m.group(1)));
+            }
+            m = FECHA_NUMERICA.matcher(t);
+            if (m.find()) {
+                return LocalDate.of(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)));
+            }
+        } catch (DateTimeException e) {
+            return null;
+        }
+        return null;
+    }
+
+    private static LocalTime hora(String t) {
+        Matcher m = HORA.matcher(t);
+        while (m.find()) {
+            int h = Integer.parseInt(m.group(1));
+            int min = Integer.parseInt(m.group(2));
+            String ampm = m.group(3);
+            if (ampm != null) {
+                if (h < 1 || h > 12) continue;
+                h = h % 12 + ("p".equals(ampm) ? 12 : 0);
+            }
+            if (h <= 23 && min <= 59) {
+                return LocalTime.of(h, min);
+            }
+        }
+        return null;
+    }
+
+    private static String codigoSeguridad(String t) {
+        Matcher m = CODIGO_SEGURIDAD.matcher(t);
+        return m.find() ? m.group(1) + m.group(2) + m.group(3) : null;
+    }
+
+    private static String numeroOperacion(String t, List<String> lineas) {
+        Matcher m = OPERACION.matcher(t);
+        if (m.find()) {
+            return m.group(1);
+        }
+        // Respaldo: el OCR separó etiqueta y valor; se toma la última línea formada solo por 6 a 12 dígitos.
+        if (t.contains("operacion")) {
+            for (int i = lineas.size() - 1; i >= 0; i--) {
+                String l = lineas.get(i).replace(" ", "");
+                if (SOLO_DIGITOS.matcher(l).matches()) {
+                    return l;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String celular(String t) {
+        Matcher m = CELULAR.matcher(t);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** El nombre suele ser la primera línea con letras después del monto (Yape lo enmascara con "*"). */
+    private static String destinatario(List<String> lineas) {
+        int inicio = -1;
+        for (int i = 0; i < lineas.size(); i++) {
+            if (MONTO.matcher(lineas.get(i)).find() || lineas.get(i).matches("^[\\d.,]+$") && i > 0
+                    && lineas.get(i - 1).trim().equals("S/")) {
+                inicio = i + 1;
+                break;
+            }
+        }
+        if (inicio < 0) {
+            return null;
+        }
+        for (int i = inicio; i < Math.min(lineas.size(), inicio + 3); i++) {
+            String l = lineas.get(i);
+            String n = normalizar(l);
+            boolean tieneLetras = l.chars().filter(Character::isLetter).count() >= 3;
+            boolean esClave = PALABRAS_CLAVE.stream().anyMatch(n::contains);
+            if (tieneLetras && !esClave && !FECHA_TEXTO.matcher(n).find()) {
+                return l.length() > 120 ? l.substring(0, 120) : l;
+            }
+        }
+        return null;
+    }
+
+    /** Minúsculas y sin tildes, para comparar etiquetas sin depender de cómo las leyó el OCR. */
+    private static String normalizar(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
+    }
+}

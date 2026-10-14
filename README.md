@@ -9,6 +9,7 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 |---|---|---|
 | HU-02 | Recibir comprobantes Yape/Plin por WhatsApp | ✅ Implementada |
 | HU-01 | Bienvenida y alcance | Mínima: responde a cualquier texto |
+| HU-05 | Extraer datos visibles del comprobante | ✅ Implementada (OCR.space o Google Cloud Vision) |
 
 ### HU-02 — Criterios de aceptación cubiertos
 
@@ -22,6 +23,23 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 7. Si falla la descarga, se registra `ERROR_RECEPCION` y se pide reenviar.
 8. Audio, video, stickers, etc. reciben un aviso de que solo se aceptan imágenes.
 
+### HU-05 — Lectura del comprobante (OCR)
+
+Tras guardar la imagen, se envía al proveedor de OCR configurado en `OCR_PROVEEDOR` y del texto se extraen:
+billetera, monto, fecha, hora, destinatario, código de seguridad, n.° de operación y últimos dígitos del celular.
+
+- Estado `LEIDO` si hay monto, fecha y n.° de operación o código de seguridad; si faltan, `LECTURA_INSUFICIENTE`
+  y se pide una captura más nítida.
+- La respuesta al trabajador muestra los datos leídos y recuerda que **no confirman el pago**.
+- Sin clave de OCR o si el OCR falla, el comprobante queda `RECIBIDO` y la recepción no se interrumpe.
+
+| `OCR_PROVEEDOR` | Clave | Notas |
+|---|---|---|
+| `ocrspace` | `OCRSPACE_API_KEY` ([gratis](https://ocr.space/ocrapi/freekey)) | Sin tarjeta, 25 000/mes, imágenes ≤ 1 MB. Lo procesa un tercero: **solo comprobantes ficticios** |
+| `vision` | `GOOGLE_VISION_API_KEY` | Previsto para producción; requiere facturación activa en Google Cloud |
+
+Para probar: `docs/pruebas/yape-ficticio.jpg` (generado con `docs/pruebas/GenerarComprobante.java`).
+
 ## Puesta en marcha
 
 ### 1. Crear la app en Meta (una sola vez)
@@ -30,7 +48,9 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 2. Asóciala a un portafolio comercial (crea uno si no tienes).
 3. En **WhatsApp → Configuración de la API**:
    - Copia el **Identificador del número de teléfono** (número de prueba que da Meta).
-   - Genera el **Token de acceso temporal** (dura 24 h; para el piloto se crea un token de usuario del sistema).
+   - Genera el **Token de acceso temporal** (dura ~2 h). Para no renovarlo: business.facebook.com/settings →
+     Usuarios del sistema → Agregar (Administrador) → Asignar activos (app y cuenta de WhatsApp, control total) →
+     Generar token (caducidad *Nunca*, permisos `whatsapp_business_messaging` y `whatsapp_business_management`).
    - En **"Para"**, agrega y verifica los números de WhatsApp del equipo (máx. 5 con el número de prueba).
 4. En **Configuración de la app → Básica**, copia la **Clave secreta de la app**.
 
@@ -118,7 +138,6 @@ config/       propiedades (whatsapp.*, phishguard.*)
 
 ## Pendiente para siguientes HU
 
-- HU-05: OCR del comprobante (Google Cloud Vision) sobre `rutaArchivo`.
 - HU-04: reintentos automáticos de descarga y estados intermedios.
 - HU-03: texto con enlaces y códigos QR (hoy cualquier texto recibe la bienvenida).
 - Datos personales (Ley 29733): definir el tiempo de conservación de imágenes y números.

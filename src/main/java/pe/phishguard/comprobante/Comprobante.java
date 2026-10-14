@@ -7,9 +7,15 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
+import pe.phishguard.lectura.Billetera;
+import pe.phishguard.lectura.DatosComprobante;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Entity
 @Table(name = "comprobante")
@@ -53,11 +59,39 @@ public class Comprobante {
     private String leyenda;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 30, columnDefinition = "varchar(30)")
     private EstadoComprobante estado;
 
     @Column(length = 500)
     private String detalleError;
+
+    // --- Datos visibles leídos por OCR (HU-05). Lo que muestra la imagen, no una confirmación del pago. ---
+
+    @Lob
+    private String textoOcr;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10, columnDefinition = "varchar(10)")
+    private Billetera billetera;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal monto;
+
+    private LocalDate fechaOperacion;
+
+    private LocalTime horaOperacion;
+
+    @Column(length = 120)
+    private String destinatario;
+
+    @Column(length = 3)
+    private String codigoSeguridad;
+
+    @Column(length = 20)
+    private String numeroOperacion;
+
+    @Column(length = 3)
+    private String celularParcial;
 
     protected Comprobante() {
     }
@@ -79,6 +113,19 @@ public class Comprobante {
         this.sha256 = sha256;
         this.rutaArchivo = rutaArchivo;
         this.estado = EstadoComprobante.RECIBIDO;
+    }
+
+    public void registrarLectura(String texto, DatosComprobante datos) {
+        this.textoOcr = texto;
+        this.billetera = datos.billetera();
+        this.monto = datos.monto();
+        this.fechaOperacion = datos.fecha();
+        this.horaOperacion = datos.hora();
+        this.destinatario = datos.destinatario();
+        this.codigoSeguridad = datos.codigoSeguridad();
+        this.numeroOperacion = datos.numeroOperacion();
+        this.celularParcial = datos.celularParcial();
+        this.estado = datos.esSuficiente() ? EstadoComprobante.LEIDO : EstadoComprobante.LECTURA_INSUFICIENTE;
     }
 
     public void marcarError(String detalle) {
@@ -104,4 +151,13 @@ public class Comprobante {
     public String getLeyenda() { return leyenda; }
     public EstadoComprobante getEstado() { return estado; }
     public String getDetalleError() { return detalleError; }
+    public String getTextoOcr() { return textoOcr; }
+    public Billetera getBilletera() { return billetera; }
+    public BigDecimal getMonto() { return monto; }
+    public LocalDate getFechaOperacion() { return fechaOperacion; }
+    public LocalTime getHoraOperacion() { return horaOperacion; }
+    public String getDestinatario() { return destinatario; }
+    public String getCodigoSeguridad() { return codigoSeguridad; }
+    public String getNumeroOperacion() { return numeroOperacion; }
+    public String getCelularParcial() { return celularParcial; }
 }
