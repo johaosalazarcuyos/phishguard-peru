@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import pe.phishguard.config.HttpClientes;
 
 import java.util.Base64;
 import java.util.List;
@@ -20,7 +21,7 @@ public class VisionOcrClient implements OcrClient {
     private static final String URL = "https://vision.googleapis.com/v1/images:annotate";
 
     private final String apiKey;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = HttpClientes.builder().build();
 
     public VisionOcrClient(@Value("${google.vision.api-key:}") String apiKey) {
         this.apiKey = apiKey;

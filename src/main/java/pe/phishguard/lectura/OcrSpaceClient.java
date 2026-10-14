@@ -7,6 +7,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
+import pe.phishguard.config.HttpClientes;
 
 import java.util.Base64;
 import java.util.List;
@@ -23,7 +24,7 @@ public class OcrSpaceClient implements OcrClient {
     private static final String URL = "https://api.ocr.space/parse/image";
 
     private final String apiKey;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = HttpClientes.builder().build();
 
     public OcrSpaceClient(@Value("${ocrspace.api-key:}") String apiKey) {
         this.apiKey = apiKey;

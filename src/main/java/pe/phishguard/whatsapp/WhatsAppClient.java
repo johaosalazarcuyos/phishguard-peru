@@ -6,6 +6,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import pe.phishguard.config.HttpClientes;
+import pe.phishguard.config.Reintentos;
 import pe.phishguard.config.WhatsAppProperties;
 
 import java.util.LinkedHashMap;
@@ -20,36 +22,57 @@ public class WhatsAppClient {
     private final WhatsAppProperties props;
     private final RestClient restClient;
     private final Map<String, String> testRecipients;
+    private final Reintentos reintentos;
 
-    public WhatsAppClient(WhatsAppProperties props) {
+    public WhatsAppClient(WhatsAppProperties props, Reintentos reintentos) {
         this.props = props;
+        this.reintentos = reintentos;
         this.testRecipients = props.testRecipientsMap();
-        this.restClient = RestClient.builder()
+        this.restClient = HttpClientes.builder()
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + props.accessToken())
                 .build();
     }
 
     /** Descarga en dos pasos: primero se obtiene la URL temporal y luego el contenido. */
     public DownloadedMedia downloadMedia(String mediaId) {
-        MediaInfo info = restClient.get()
-                .uri(props.graphBaseUrl() + "/{id}", mediaId)
-                .retrieve()
-                .body(MediaInfo.class);
-        if (info == null || info.url() == null) {
-            throw new IllegalStateException("Meta no devolvió la URL del archivo " + mediaId);
-        }
-        byte[] content = restClient.get()
-                .uri(info.url())
-                .retrieve()
-                .body(byte[].class);
-        return new DownloadedMedia(content, info.mimeType(), info.fileSize());
+        return reintentos.ejecutar("Descarga del archivo " + mediaId, () -> {
+            MediaInfo info = restClient.get()
+                    .uri(props.graphBaseUrl() + "/{id}", mediaId)
+                    .retrieve()
+                    .body(MediaInfo.class);
+            if (info == null || info.url() == null) {
+                throw new IllegalStateException("Meta no devolvió la URL del archivo " + mediaId);
+            }
+            byte[] content = restClient.get()
+                    .uri(info.url())
+                    .retrieve()
+                    .body(byte[].class);
+            return new DownloadedMedia(content, info.mimeType(), info.fileSize());
+        });
     }
 
     public void sendText(Destinatario destinatario, String body) {
-        restClient.post()
+        reintentos.ejecutar("Envío de respuesta", () -> restClient.post()
                 .uri(props.graphBaseUrl() + "/{phoneId}/messages", props.phoneNumberId())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(construirMensajeTexto(destinatario, body))
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    /**
+     * Marca el mensaje como leído (doble check azul) y muestra "escribiendo…" mientras se procesa.
+     * El indicador desaparece al responder o a los 25 s. Si falla, no afecta la atención.
+     */
+    public void marcarLeidoYEscribiendo(String messageId) {
+        restClient.post()
+                .uri(props.graphBaseUrl() + "/{phoneId}/messages", props.phoneNumberId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "messaging_product", "whatsapp",
+                        "status", "read",
+                        "message_id", messageId,
+                        "typing_indicator", Map.of("type", "text")))
                 .retrieve()
                 .toBodilessEntity();
     }

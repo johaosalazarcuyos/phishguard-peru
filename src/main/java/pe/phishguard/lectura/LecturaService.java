@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import pe.phishguard.config.Reintentos;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,8 +19,9 @@ public class LecturaService {
 
     private final OcrClient ocr;
     private final ComprobanteParser parser;
+    private final Reintentos reintentos;
 
-    public LecturaService(List<OcrClient> proveedores, ComprobanteParser parser,
+    public LecturaService(List<OcrClient> proveedores, ComprobanteParser parser, Reintentos reintentos,
                           @Value("${phishguard.ocr.proveedor:vision}") String proveedor) {
         this.ocr = proveedores.stream()
                 .filter(p -> p.nombre().equalsIgnoreCase(proveedor.trim()))
@@ -27,6 +29,7 @@ public class LecturaService {
                 .orElseThrow(() -> new IllegalStateException("Proveedor de OCR desconocido: " + proveedor
                         + ". Opciones: " + proveedores.stream().map(OcrClient::nombre).toList()));
         this.parser = parser;
+        this.reintentos = reintentos;
         log.info("OCR: proveedor '{}' ({})", ocr.nombre(), ocr.estaConfigurado() ? "configurado" : "sin clave");
     }
 
@@ -36,7 +39,7 @@ public class LecturaService {
             return Optional.empty();
         }
         try {
-            String texto = ocr.detectarTexto(imagen, mimeType);
+            String texto = reintentos.ejecutar("OCR (" + ocr.nombre() + ")", () -> ocr.detectarTexto(imagen, mimeType));
             return Optional.of(new Lectura(texto, parser.parse(texto)));
         } catch (RuntimeException e) {
             log.error("Falló el OCR ({}) del comprobante: {}", ocr.nombre(), e.getMessage());

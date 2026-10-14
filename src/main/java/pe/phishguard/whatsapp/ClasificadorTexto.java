@@ -2,6 +2,7 @@ package pe.phishguard.whatsapp;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -26,7 +27,27 @@ public final class ClasificadorTexto {
             "genial", "chevere", "de acuerdo", "👍", "🙏", "👌");
     private static final Pattern NO_LETRAS = Pattern.compile("[^\\p{L}\\p{N}👍🙏👌 ]");
 
+    /** "PG-000066", "pg 66", "estado PM-000004". */
+    private static final Pattern CODIGO = Pattern.compile("(?i)\\b(PG|PM)\\s*-?\\s*(\\d{1,9})\\b");
+    private static final int PALABRAS_MAXIMAS_CONSULTA_ESTADO = 4;
+
+    /** Código de comprobante (PG) o consulta (PM) por el que se pregunta. */
+    public record CodigoConsultado(String prefijo, long id) {
+    }
+
     private ClasificadorTexto() {
+    }
+
+    /** HU-04: el usuario pregunta por el estado de un código ("PG-000066", "estado PM-4"). */
+    public static Optional<CodigoConsultado> codigoConsultado(String texto) {
+        if (texto == null || texto.trim().split("\\s+").length > PALABRAS_MAXIMAS_CONSULTA_ESTADO) {
+            return Optional.empty();
+        }
+        var m = CODIGO.matcher(texto);
+        if (!m.find()) {
+            return Optional.empty();
+        }
+        return Optional.of(new CodigoConsultado(m.group(1).toUpperCase(Locale.ROOT), Long.parseLong(m.group(2))));
     }
 
     public static Intencion clasificar(String texto) {

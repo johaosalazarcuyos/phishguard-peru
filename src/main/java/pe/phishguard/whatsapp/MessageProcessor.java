@@ -30,13 +30,16 @@ public class MessageProcessor {
     private final WhatsAppClient whatsAppClient;
     private final ContactoService contactoService;
     private final ConsultaService consultaService;
+    private final ConsultaEstado consultaEstado;
 
     public MessageProcessor(ComprobanteService comprobanteService, WhatsAppClient whatsAppClient,
-                            ContactoService contactoService, ConsultaService consultaService) {
+                            ContactoService contactoService, ConsultaService consultaService,
+                            ConsultaEstado consultaEstado) {
         this.comprobanteService = comprobanteService;
         this.whatsAppClient = whatsAppClient;
         this.contactoService = contactoService;
         this.consultaService = consultaService;
+        this.consultaEstado = consultaEstado;
     }
 
     @Async
@@ -47,6 +50,7 @@ public class MessageProcessor {
             log.warn("Mensaje {} sin teléfono ni identificador de usuario; se ignora", message.id());
             return;
         }
+        marcarLeido(message.id());
         try {
             boolean primerContacto = contactoService.registrar(remitente.clave());
             Media media = imagenDe(message);
@@ -68,6 +72,11 @@ public class MessageProcessor {
     private void responderTexto(Message message, Destinatario remitente, String nombreRemitente,
                                 boolean primerContacto) {
         String texto = message.text() == null ? "" : message.text().body();
+        var codigo = ClasificadorTexto.codigoConsultado(texto);
+        if (codigo.isPresent()) {
+            responder(remitente, consultaEstado.responder(codigo.get(), remitente));
+            return;
+        }
         var intencion = ClasificadorTexto.clasificar(texto);
         if (intencion == ClasificadorTexto.Intencion.SALUDO_O_AYUDA) {
             responder(remitente, Mensajes.BIENVENIDA);
@@ -121,6 +130,15 @@ public class MessageProcessor {
             return message.document();
         }
         return null;
+    }
+
+    /** "Visto" y "escribiendo…" mientras se procesa (HU-04). Es solo informativo: si falla, se sigue. */
+    private void marcarLeido(String messageId) {
+        try {
+            whatsAppClient.marcarLeidoYEscribiendo(messageId);
+        } catch (RuntimeException e) {
+            log.debug("No se pudo marcar como leído el mensaje {}: {}", messageId, e.getMessage());
+        }
     }
 
     private void responder(Destinatario destinatario, String texto) {

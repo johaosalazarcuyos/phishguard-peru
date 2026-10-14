@@ -35,6 +35,7 @@ class MessageProcessorTest {
     private WhatsAppClient whatsAppClient;
     private ContactoService contactoService;
     private ConsultaService consultaService;
+    private ConsultaEstado consultaEstado;
     private MessageProcessor processor;
 
     @BeforeEach
@@ -43,7 +44,30 @@ class MessageProcessorTest {
         whatsAppClient = mock(WhatsAppClient.class);
         contactoService = mock(ContactoService.class);
         consultaService = mock(ConsultaService.class);
-        processor = new MessageProcessor(comprobanteService, whatsAppClient, contactoService, consultaService);
+        consultaEstado = mock(ConsultaEstado.class);
+        processor = new MessageProcessor(comprobanteService, whatsAppClient, contactoService, consultaService,
+                consultaEstado);
+    }
+
+    @Test
+    void respondeElEstadoCuandoPreguntanPorUnCodigo() {
+        when(consultaEstado.responder(new ClasificadorTexto.CodigoConsultado("PG", 66), TELEFONO))
+                .thenReturn("estado de PG-000066");
+
+        processor.process(texto("estado PG-000066"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, "estado de PG-000066");
+        verify(consultaService, never()).registrarTexto(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void marcaElMensajeComoLeidoYSigueAunqueEsoFalle() {
+        org.mockito.Mockito.doThrow(new RuntimeException("sin red")).when(whatsAppClient).marcarLeidoYEscribiendo(any());
+
+        processor.process(texto("hola"), null);
+
+        verify(whatsAppClient).marcarLeidoYEscribiendo("wamid.T");
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.BIENVENIDA);
     }
 
     @Test

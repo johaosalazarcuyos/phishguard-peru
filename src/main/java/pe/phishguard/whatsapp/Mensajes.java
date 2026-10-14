@@ -1,6 +1,7 @@
 package pe.phishguard.whatsapp;
 
 import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.config.TiempoConfig;
 import pe.phishguard.consulta.Consulta;
 
 import java.time.format.DateTimeFormatter;
@@ -90,6 +91,36 @@ public final class Mensajes {
             c.listaEnlaces().forEach(e -> sb.append("• ").append(desactivarEnlace(e)).append('\n'));
         }
         return sb.append("Quedó registrado para revisión. ").append(CONSEJO_SEGURIDAD).toString();
+    }
+
+    public static final String CODIGO_NO_ENCONTRADO = """
+            No encontré ese código entre tus envíos. Revisa que esté bien escrito (por ejemplo, *PG-000012*). Solo puedes consultar los códigos que te envié a ti.""";
+
+    private static final DateTimeFormatter FECHA_HORA_REGISTRO =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm a", Locale.forLanguageTag("es-PE")).withZone(TiempoConfig.ZONA_PERU);
+
+    /** HU-04: estado de un comprobante consultado por su código. */
+    public static String estadoComprobante(Comprobante c) {
+        String estado = switch (c.getEstado()) {
+            case RECIBIDO -> "📥 Recibido. La imagen está guardada, pero no se leyeron sus datos automáticamente.";
+            case LEIDO -> "✅ Leído. Estos son los datos que se ven en la imagen:\n" + datosLeidos(c);
+            case LECTURA_INSUFICIENTE -> "⚠️ Leído a medias: faltan datos clave. Envía una captura más nítida y completa.";
+            case NO_ES_COMPROBANTE -> "🖼️ No era un comprobante; se registró como captura de un mensaje.";
+            case ERROR_RECEPCION -> "❌ No se pudo recibir la imagen. Vuelve a enviarla, por favor.";
+        };
+        return "Comprobante *%s* (enviado el %s)\n%s\n%s".formatted(
+                c.codigo(), FECHA_HORA_REGISTRO.format(c.getRecibidoEn()), estado, AVISO_CONFIRMACION);
+    }
+
+    /** HU-04: estado de un mensaje, enlace o captura consultado por su código. */
+    public static String estadoConsulta(Consulta c) {
+        String tipo = switch (c.getTipo()) {
+            case ENLACE -> "Enlace";
+            case MENSAJE -> "Mensaje";
+            case CAPTURA -> "Captura de mensaje";
+        };
+        return "%s *%s* (enviado el %s)\n📋 Registrado y pendiente de revisión. %s".formatted(
+                tipo, c.codigo(), FECHA_HORA_REGISTRO.format(c.getRecibidoEn()), CONSEJO_SEGURIDAD);
     }
 
     /** "sunat.com/pago" → "sunat[.]com/pago": así WhatsApp no lo convierte en un enlace que se pueda tocar por error. */

@@ -1,14 +1,18 @@
 package pe.phishguard.whatsapp;
 
 import org.junit.jupiter.api.Test;
+import pe.phishguard.config.Reintentos;
 import pe.phishguard.config.WhatsAppProperties;
+
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class WhatsAppClientTest {
 
     private static WhatsAppClient cliente(String testRecipients) {
-        return new WhatsAppClient(new WhatsAppProperties("v", "s", "t", "123", "v26.0", true, testRecipients));
+        return new WhatsAppClient(new WhatsAppProperties("v", "s", "t", "123", "v26.0", true, testRecipients),
+                new Reintentos(1, Duration.ZERO, d -> { }));
     }
 
     @Test
