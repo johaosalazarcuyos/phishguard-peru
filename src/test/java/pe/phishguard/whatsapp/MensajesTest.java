@@ -3,6 +3,8 @@ package pe.phishguard.whatsapp;
 import org.junit.jupiter.api.Test;
 import pe.phishguard.comprobante.Comprobante;
 import pe.phishguard.comprobante.EstadoComprobante;
+import pe.phishguard.consulta.Consulta;
+import pe.phishguard.consulta.TipoConsulta;
 import pe.phishguard.lectura.Billetera;
 import pe.phishguard.lectura.DatosComprobante;
 
@@ -11,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,6 +46,26 @@ class MensajesTest {
 
         assertThat(texto).contains("no pudimos leer todos sus datos").contains("• Monto: S/ 20.00")
                 .contains("captura más nítida");
+    }
+
+    @Test
+    void desactivaLosEnlacesParaQueNoSePuedanTocar() {
+        assertThat(Mensajes.desactivarEnlace("https://sunat-pagos.com/deuda")).isEqualTo("sunat-pagos[.]com/deuda");
+        assertThat(Mensajes.desactivarEnlace("bit.ly/abc")).isEqualTo("bit[.]ly/abc");
+    }
+
+    @Test
+    void respuestaDeEnlaceIncluyeCodigoEnlacesYConsejo() throws Exception {
+        var consulta = new Consulta("wamid.E", "51987654321", null, "Rosa", Instant.now(), TipoConsulta.ENLACE,
+                "pague en sunat-pagos.com/deuda", List.of("sunat-pagos.com/deuda"), null);
+        Field id = Consulta.class.getDeclaredField("id");
+        id.setAccessible(true);
+        id.set(consulta, 4L);
+
+        String texto = Mensajes.consultaRegistrada(consulta);
+
+        assertThat(texto).contains("PM-000004").contains("• sunat-pagos[.]com/deuda")
+                .contains("no abras enlaces").doesNotContain("sunat-pagos.com");
     }
 
     private static Comprobante comprobante(DatosComprobante datos) throws Exception {

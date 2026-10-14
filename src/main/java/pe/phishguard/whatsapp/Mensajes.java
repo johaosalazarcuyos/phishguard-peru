@@ -1,6 +1,7 @@
 package pe.phishguard.whatsapp;
 
 import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.consulta.Consulta;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -27,7 +28,7 @@ public final class Mensajes {
     public static final String CORTESIA = """
             ¡Con gusto! 🙌 Cuando recibas otro comprobante o un mensaje sospechoso, envíamelo.""";
 
-    /** Texto que no se entendió (se reemplaza por el registro de mensajes en HU-03). */
+    /** Texto demasiado corto para registrarlo como consulta. */
     public static final String NO_ENTENDIDO = """
             No estoy seguro de qué necesitas. Envíame la *captura del comprobante* Yape o Plin, o escribe *ayuda* para ver lo que puedo hacer.""";
 
@@ -69,6 +70,31 @@ public final class Mensajes {
                             AVISO_CONFIRMACION);
             default -> COMPROBANTE_RECIBIDO.formatted(c.codigo());
         };
+    }
+
+    private static final String CONSEJO_SEGURIDAD = """
+            Mientras tanto: no abras enlaces de ese mensaje, no ingreses claves ni datos de tarjetas y no pagues desde ahí. \
+            Si dice ser de una entidad (SUNAT, un banco, Yape), entra tú mismo a su web oficial o llama a su central.""";
+
+    /** HU-03: respuesta al registrar un mensaje, enlace o captura. El análisis llega en HU-09/HU-10. */
+    public static String consultaRegistrada(Consulta c) {
+        String encabezado = switch (c.getTipo()) {
+            case ENLACE -> "🔗 Recibí tu consulta (código %s).".formatted(c.codigo());
+            case MENSAJE -> "📝 Recibí el mensaje (código %s).".formatted(c.codigo());
+            case CAPTURA -> "🖼️ La imagen no parece un comprobante de Yape o Plin; la registré como captura de un mensaje (código %s)."
+                    .formatted(c.codigo());
+        };
+        var sb = new StringBuilder(encabezado).append('\n');
+        if (!c.listaEnlaces().isEmpty()) {
+            sb.append(c.listaEnlaces().size() == 1 ? "Enlace encontrado:\n" : "Enlaces encontrados:\n");
+            c.listaEnlaces().forEach(e -> sb.append("• ").append(desactivarEnlace(e)).append('\n'));
+        }
+        return sb.append("Quedó registrado para revisión. ").append(CONSEJO_SEGURIDAD).toString();
+    }
+
+    /** "sunat.com/pago" → "sunat[.]com/pago": así WhatsApp no lo convierte en un enlace que se pueda tocar por error. */
+    static String desactivarEnlace(String enlace) {
+        return enlace.replaceFirst("(?i)^https?://", "").replace(".", "[.]");
     }
 
     private static String datosLeidos(Comprobante c) {

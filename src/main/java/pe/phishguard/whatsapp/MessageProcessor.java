@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 import pe.phishguard.comprobante.ComprobanteService;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
+import pe.phishguard.comprobante.EstadoComprobante;
+import pe.phishguard.consulta.ConsultaService;
+import pe.phishguard.consulta.ExtractorEnlaces;
 import pe.phishguard.contacto.ContactoService;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
@@ -21,15 +24,19 @@ public class MessageProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(MessageProcessor.class);
 
+    private static final int PALABRAS_MINIMAS_MENSAJE = 4;
+
     private final ComprobanteService comprobanteService;
     private final WhatsAppClient whatsAppClient;
     private final ContactoService contactoService;
+    private final ConsultaService consultaService;
 
     public MessageProcessor(ComprobanteService comprobanteService, WhatsAppClient whatsAppClient,
-                            ContactoService contactoService) {
+                            ContactoService contactoService, ConsultaService consultaService) {
         this.comprobanteService = comprobanteService;
         this.whatsAppClient = whatsAppClient;
         this.contactoService = contactoService;
+        this.consultaService = consultaService;
     }
 
     @Async
@@ -49,7 +56,7 @@ public class MessageProcessor {
                 }
                 recibirComprobante(message, media, remitente, nombreRemitente);
             } else if ("text".equals(message.type())) {
-                responderTexto(message, remitente, primerContacto);
+                responderTexto(message, remitente, nombreRemitente, primerContacto);
             } else {
                 responder(remitente, primerContacto ? Mensajes.BIENVENIDA : Mensajes.TIPO_NO_SOPORTADO);
             }
@@ -58,16 +65,34 @@ public class MessageProcessor {
         }
     }
 
-    private void responderTexto(Message message, Destinatario remitente, boolean primerContacto) {
+    private void responderTexto(Message message, Destinatario remitente, String nombreRemitente,
+                                boolean primerContacto) {
         String texto = message.text() == null ? "" : message.text().body();
         var intencion = ClasificadorTexto.clasificar(texto);
-        if (primerContacto || intencion == ClasificadorTexto.Intencion.SALUDO_O_AYUDA) {
+        if (intencion == ClasificadorTexto.Intencion.SALUDO_O_AYUDA) {
             responder(remitente, Mensajes.BIENVENIDA);
-        } else if (intencion == ClasificadorTexto.Intencion.CORTESIA) {
-            responder(remitente, Mensajes.CORTESIA);
-        } else {
+            return;
+        }
+        if (primerContacto) {
+            responder(remitente, Mensajes.BIENVENIDA);
+        }
+        if (intencion == ClasificadorTexto.Intencion.CORTESIA) {
+            if (!primerContacto) {
+                responder(remitente, Mensajes.CORTESIA);
+            }
+        } else if (esConsulta(texto)) {
+            consultaService.registrarTexto(message.id(), remitente.telefono(), remitente.userId(), nombreRemitente,
+                            instante(message.timestamp()), texto)
+                    .ifPresentOrElse(c -> responder(remitente, Mensajes.consultaRegistrada(c)),
+                            () -> log.info("Mensaje {} ya procesado; se ignora", message.id()));
+        } else if (!primerContacto) {
             responder(remitente, Mensajes.NO_ENTENDIDO);
         }
+    }
+
+    /** Un enlace siempre se registra; un texto sin enlace, solo si tiene contenido suficiente para revisarlo. */
+    private static boolean esConsulta(String texto) {
+        return ExtractorEnlaces.contieneEnlace(texto) || texto.trim().split("\\s+").length >= PALABRAS_MINIMAS_MENSAJE;
     }
 
     private void recibirComprobante(Message message, Media media, Destinatario remitente, String nombreRemitente) {
@@ -76,6 +101,9 @@ public class MessageProcessor {
         ResultadoRecepcion resultado = comprobanteService.recibir(solicitud);
         switch (resultado) {
             case ResultadoRecepcion.Duplicado d -> log.info("Mensaje {} ya procesado; se ignora", message.id());
+            case ResultadoRecepcion.Registrado r when r.comprobante().getEstado() == EstadoComprobante.NO_ES_COMPROBANTE ->
+                    consultaService.registrarCaptura(r.comprobante())
+                            .ifPresent(c -> responder(remitente, Mensajes.consultaRegistrada(c)));
             case ResultadoRecepcion.Registrado r ->
                     responder(remitente, Mensajes.comprobanteRegistrado(r.comprobante()));
             case ResultadoRecepcion.ArchivoInvalido a -> responder(remitente, Mensajes.ARCHIVO_INVALIDO);

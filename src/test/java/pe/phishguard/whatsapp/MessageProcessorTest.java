@@ -7,7 +7,13 @@ import pe.phishguard.comprobante.ComprobanteService;
 import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
+import pe.phishguard.consulta.Consulta;
+import pe.phishguard.consulta.ConsultaService;
+import pe.phishguard.consulta.TipoConsulta;
 import pe.phishguard.contacto.ContactoService;
+
+import java.util.List;
+import java.util.Optional;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Text;
@@ -28,6 +34,7 @@ class MessageProcessorTest {
     private ComprobanteService comprobanteService;
     private WhatsAppClient whatsAppClient;
     private ContactoService contactoService;
+    private ConsultaService consultaService;
     private MessageProcessor processor;
 
     @BeforeEach
@@ -35,7 +42,64 @@ class MessageProcessorTest {
         comprobanteService = mock(ComprobanteService.class);
         whatsAppClient = mock(WhatsAppClient.class);
         contactoService = mock(ContactoService.class);
-        processor = new MessageProcessor(comprobanteService, whatsAppClient, contactoService);
+        consultaService = mock(ConsultaService.class);
+        processor = new MessageProcessor(comprobanteService, whatsAppClient, contactoService, consultaService);
+    }
+
+    @Test
+    void registraUnEnlaceComoConsulta() {
+        Consulta consulta = consultaMock(TipoConsulta.ENLACE, "PM-000004", List.of("sunat-pagos.com/deuda"));
+        when(consultaService.registrarTexto(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(consulta));
+
+        processor.process(texto("pague su deuda en sunat-pagos.com/deuda"), null);
+
+        verify(consultaService).registrarTexto(eq("wamid.T"), eq("51987654321"), any(), any(), any(),
+                eq("pague su deuda en sunat-pagos.com/deuda"));
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("PM-000004"));
+    }
+
+    @Test
+    void registraUnMensajeLargoSinEnlace() {
+        Consulta consulta = consultaMock(TipoConsulta.MENSAJE, "PM-000005", List.of());
+        when(consultaService.registrarTexto(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(consulta));
+
+        processor.process(texto("Soy de SUNAT, deposite hoy para evitar la clausura"), null);
+
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("PM-000005"));
+    }
+
+    @Test
+    void registraComoCapturaUnaImagenQueNoEsComprobante() {
+        Comprobante imagen = mock(Comprobante.class);
+        when(imagen.getEstado()).thenReturn(EstadoComprobante.NO_ES_COMPROBANTE);
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Registrado(imagen));
+        Consulta consulta = consultaMock(TipoConsulta.CAPTURA, "PM-000006", List.of("bit.ly/abc"));
+        when(consultaService.registrarCaptura(imagen)).thenReturn(Optional.of(consulta));
+
+        processor.process(imagen("image", "image/jpeg"), null);
+
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("PM-000006"));
+        verify(whatsAppClient, never()).sendText(eq(TELEFONO), contains("Recibimos tu comprobante"));
+    }
+
+    @Test
+    void enElPrimerContactoDaLaBienvenidaYTambienRegistraElEnlace() {
+        when(contactoService.registrar("51987654321")).thenReturn(true);
+        Consulta consulta = consultaMock(TipoConsulta.ENLACE, "PM-000007", List.of("bit.ly/x1"));
+        when(consultaService.registrarTexto(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(consulta));
+
+        processor.process(texto("me llegó esto bit.ly/x1"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.BIENVENIDA);
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("PM-000007"));
+    }
+
+    private static Consulta consultaMock(TipoConsulta tipo, String codigo, List<String> enlaces) {
+        Consulta c = mock(Consulta.class);
+        when(c.getTipo()).thenReturn(tipo);
+        when(c.codigo()).thenReturn(codigo);
+        when(c.listaEnlaces()).thenReturn(enlaces);
+        return c;
     }
 
     @Test

@@ -21,6 +21,8 @@ import java.time.LocalTime;
 @Table(name = "comprobante")
 public class Comprobante {
 
+    private static final int PALABRAS_MINIMAS_CAPTURA = 6;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -125,7 +127,22 @@ public class Comprobante {
         this.codigoSeguridad = datos.codigoSeguridad();
         this.numeroOperacion = datos.numeroOperacion();
         this.celularParcial = datos.celularParcial();
-        this.estado = datos.esSuficiente() ? EstadoComprobante.LEIDO : EstadoComprobante.LECTURA_INSUFICIENTE;
+        this.estado = clasificar(texto, datos);
+    }
+
+    /**
+     * Sin billetera ni monto pero con bastante texto, lo más probable es la captura de un mensaje y no un comprobante
+     * borroso (un comprobante ilegible suele dejar poco texto).
+     */
+    private static EstadoComprobante clasificar(String texto, DatosComprobante datos) {
+        if (datos.esSuficiente()) {
+            return EstadoComprobante.LEIDO;
+        }
+        boolean pareceComprobante = datos.billetera() != null || datos.monto() != null;
+        int palabras = texto == null || texto.isBlank() ? 0 : texto.trim().split("\\s+").length;
+        return pareceComprobante || palabras < PALABRAS_MINIMAS_CAPTURA
+                ? EstadoComprobante.LECTURA_INSUFICIENTE
+                : EstadoComprobante.NO_ES_COMPROBANTE;
     }
 
     public void marcarError(String detalle) {
