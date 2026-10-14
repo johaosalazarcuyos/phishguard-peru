@@ -1,4 +1,4 @@
-package pe.phishguard.consulta;
+package pe.phishguard.lectura;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

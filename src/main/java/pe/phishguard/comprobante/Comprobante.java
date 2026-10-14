@@ -11,6 +11,7 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import pe.phishguard.lectura.Billetera;
 import pe.phishguard.lectura.DatosComprobante;
+import pe.phishguard.lectura.ExtractorEnlaces;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -154,14 +155,21 @@ public class Comprobante {
     }
 
     /**
-     * Sin billetera ni monto pero con bastante texto, lo más probable es la captura de un mensaje y no un comprobante
-     * borroso (un comprobante ilegible suele dejar poco texto).
+     * Distingue un comprobante mal leído de la captura de un mensaje:
+     * <ul>
+     *   <li>Con enlace y sin n.° de operación ni código de seguridad → captura (los SMS fraudulentos suelen citar montos).</li>
+     *   <li>Sin ningún dato de pago y con bastante texto → captura (un comprobante ilegible deja poco texto).</li>
+     * </ul>
      */
     private static EstadoComprobante clasificar(String texto, DatosComprobante datos) {
         if (datos.esSuficiente()) {
             return EstadoComprobante.LEIDO;
         }
-        boolean pareceComprobante = datos.billetera() != null || datos.monto() != null;
+        boolean identificaOperacion = datos.numeroOperacion() != null || datos.codigoSeguridad() != null;
+        if (!identificaOperacion && ExtractorEnlaces.contieneEnlace(texto)) {
+            return EstadoComprobante.NO_ES_COMPROBANTE;
+        }
+        boolean pareceComprobante = identificaOperacion || datos.billetera() != null || datos.monto() != null;
         int palabras = texto == null || texto.isBlank() ? 0 : texto.trim().split("\\s+").length;
         return pareceComprobante || palabras < PALABRAS_MINIMAS_CAPTURA
                 ? EstadoComprobante.LECTURA_INSUFICIENTE

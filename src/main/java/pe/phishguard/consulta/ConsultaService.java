@@ -3,6 +3,7 @@ package pe.phishguard.consulta;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.lectura.ExtractorEnlaces;
 
 import java.time.Instant;
 import java.util.Optional;

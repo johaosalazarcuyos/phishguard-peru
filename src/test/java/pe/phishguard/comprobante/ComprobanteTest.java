@@ -2,7 +2,9 @@ package pe.phishguard.comprobante;
 
 import org.junit.jupiter.api.Test;
 import pe.phishguard.lectura.Billetera;
+import pe.phishguard.lectura.ComprobanteParser;
 import pe.phishguard.lectura.DatosComprobante;
+import pe.phishguard.lectura.ExtractorEnlaces;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,6 +21,36 @@ class ComprobanteTest {
         c.registrarLectura("SUNAT: Estimado contribuyente, tiene una deuda pendiente. Regularice en sunat-pagos.com", VACIO);
 
         assertThat(c.getEstado()).isEqualTo(EstadoComprobante.NO_ES_COMPROBANTE);
+    }
+
+    @Test
+    void smsFraudulentoConMontoYEnlaceEsCapturaNoComprobante() {
+        Comprobante c = nuevo();
+        var datos = new DatosComprobante(null, new BigDecimal("1280.00"), null, null, null, null, null, null);
+        c.registrarLectura("SUNAT: su RUC tiene una deuda de S/ 1,280.00. Regularice en sunat-pagos-online.com/deuda", datos);
+
+        assertThat(c.getEstado()).isEqualTo(EstadoComprobante.NO_ES_COMPROBANTE);
+    }
+
+    @Test
+    void salidaRealDeOcrDeUnSmsFicticioSeClasificaComoCaptura() {
+        // Texto devuelto por OCR.space para docs/pruebas/sms-ficticio.jpg (dominio inventado).
+        String texto = """
+                SUNAT-AVISO
+                SUNAT: Estimado contribuyente,
+                su RUC tiene una deuda pendiente
+                de S/ 1,280.00. Regularice hoy
+                para evitar la clausura de su
+                negocio ingresando a:
+                sunat-pagos-online.com/deuda
+                Atte. Mesa de Partes Virtual
+                Hoy 10:42 a. m.
+                """;
+        Comprobante c = nuevo();
+        c.registrarLectura(texto, new ComprobanteParser().parse(texto));
+
+        assertThat(c.getEstado()).isEqualTo(EstadoComprobante.NO_ES_COMPROBANTE);
+        assertThat(ExtractorEnlaces.extraer(texto)).containsExactly("sunat-pagos-online.com/deuda");
     }
 
     @Test

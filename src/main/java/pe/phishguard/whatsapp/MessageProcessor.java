@@ -9,7 +9,7 @@ import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
 import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.consulta.ConsultaService;
-import pe.phishguard.consulta.ExtractorEnlaces;
+import pe.phishguard.lectura.ExtractorEnlaces;
 import pe.phishguard.contacto.ContactoService;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;

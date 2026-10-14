@@ -1,4 +1,4 @@
-package pe.phishguard.consulta;
+package pe.phishguard.lectura;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
