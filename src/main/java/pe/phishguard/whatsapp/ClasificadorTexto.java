@@ -1,0 +1,67 @@
+package pe.phishguard.whatsapp;
+
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Decide qué quiso decir el usuario con un mensaje de texto.
+ */
+public final class ClasificadorTexto {
+
+    public enum Intencion {
+        /** "hola", "ayuda", "menú"…: se responde con la bienvenida y el alcance (HU-01). */
+        SALUDO_O_AYUDA,
+        /** "gracias", "ok"…: respuesta breve, sin repetir la bienvenida. */
+        CORTESIA,
+        OTRO
+    }
+
+    private static final Set<String> SALUDOS = Set.of(
+            "hola", "holi", "hi", "hello", "buenas", "buenos dias", "buen dia", "buenas tardes", "buenas noches",
+            "ayuda", "menu", "inicio", "info", "informacion", "opciones", "empezar", "comenzar");
+    private static final Set<String> CORTESIAS = Set.of(
+            "gracias", "muchas gracias", "ok", "okey", "oka", "listo", "vale", "ya", "perfecto", "entendido",
+            "genial", "chevere", "de acuerdo", "👍", "🙏", "👌");
+    private static final Pattern NO_LETRAS = Pattern.compile("[^\\p{L}\\p{N}👍🙏👌 ]");
+
+    private ClasificadorTexto() {
+    }
+
+    public static Intencion clasificar(String texto) {
+        if (texto != null && texto.strip().equals("?")) {
+            return Intencion.SALUDO_O_AYUDA;
+        }
+        String t = normalizar(texto);
+        if (t.isEmpty()) {
+            return Intencion.OTRO;
+        }
+        if (t.contains("ayuda") || t.equals("menu") || esFrase(t, SALUDOS)) {
+            return Intencion.SALUDO_O_AYUDA;
+        }
+        if (esFrase(t, CORTESIAS)) {
+            return Intencion.CORTESIA;
+        }
+        return Intencion.OTRO;
+    }
+
+    /** Coincide si el mensaje es una de las frases, sola o seguida de una cortesía corta ("hola, buenas"). */
+    private static boolean esFrase(String t, Set<String> frases) {
+        if (frases.contains(t)) {
+            return true;
+        }
+        if (t.split(" ").length > 4) {
+            return false;
+        }
+        return frases.stream().anyMatch(f -> t.startsWith(f + " "));
+    }
+
+    static String normalizar(String s) {
+        if (s == null) {
+            return "";
+        }
+        String sinTildes = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return NO_LETRAS.matcher(sinTildes.toLowerCase(Locale.ROOT)).replaceAll(" ").replaceAll("\\s+", " ").trim();
+    }
+}

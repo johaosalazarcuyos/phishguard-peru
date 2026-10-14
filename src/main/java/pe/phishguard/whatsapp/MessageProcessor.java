@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import pe.phishguard.comprobante.ComprobanteService;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
+import pe.phishguard.contacto.ContactoService;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
 
@@ -22,10 +23,13 @@ public class MessageProcessor {
 
     private final ComprobanteService comprobanteService;
     private final WhatsAppClient whatsAppClient;
+    private final ContactoService contactoService;
 
-    public MessageProcessor(ComprobanteService comprobanteService, WhatsAppClient whatsAppClient) {
+    public MessageProcessor(ComprobanteService comprobanteService, WhatsAppClient whatsAppClient,
+                            ContactoService contactoService) {
         this.comprobanteService = comprobanteService;
         this.whatsAppClient = whatsAppClient;
+        this.contactoService = contactoService;
     }
 
     @Async
@@ -37,16 +41,32 @@ public class MessageProcessor {
             return;
         }
         try {
+            boolean primerContacto = contactoService.registrar(remitente.clave());
             Media media = imagenDe(message);
             if (media != null) {
+                if (primerContacto) {
+                    responder(remitente, Mensajes.BIENVENIDA);
+                }
                 recibirComprobante(message, media, remitente, nombreRemitente);
             } else if ("text".equals(message.type())) {
-                responder(remitente, Mensajes.BIENVENIDA);
+                responderTexto(message, remitente, primerContacto);
             } else {
-                responder(remitente, Mensajes.TIPO_NO_SOPORTADO);
+                responder(remitente, primerContacto ? Mensajes.BIENVENIDA : Mensajes.TIPO_NO_SOPORTADO);
             }
         } catch (RuntimeException e) {
             log.error("Error procesando el mensaje {}", message.id(), e);
+        }
+    }
+
+    private void responderTexto(Message message, Destinatario remitente, boolean primerContacto) {
+        String texto = message.text() == null ? "" : message.text().body();
+        var intencion = ClasificadorTexto.clasificar(texto);
+        if (primerContacto || intencion == ClasificadorTexto.Intencion.SALUDO_O_AYUDA) {
+            responder(remitente, Mensajes.BIENVENIDA);
+        } else if (intencion == ClasificadorTexto.Intencion.CORTESIA) {
+            responder(remitente, Mensajes.CORTESIA);
+        } else {
+            responder(remitente, Mensajes.NO_ENTENDIDO);
         }
     }
 

@@ -10,18 +10,33 @@ import java.util.Locale;
  */
 public final class Mensajes {
 
+    /** HU-01: qué hace el asistente, qué no hace y cómo usarlo. */
     public static final String BIENVENIDA = """
-            Hola, soy PhishGuard Perú 🛡️
-            Envíame la captura del comprobante Yape o Plin que te mostró el cliente y la registraré para su revisión.
+            Hola, soy PhishGuard Perú 🛡️ Te ayudo a revisar lo que recibes al cobrar.
 
-            Importante: una captura no confirma que el dinero ingresó. El responsable del negocio debe verificarlo en su app.""";
+            *Puedes enviarme:*
+            📸 La captura del comprobante Yape o Plin que te mostró el cliente. Te digo qué datos se ven y si hay algo raro.
+            🔗 Un enlace o mensaje sospechoso (por ejemplo, uno que dice ser de la SUNAT, de un banco o de un proveedor).
+
+            *Lo que no hago:*
+            • No confirmo que el dinero ingresó: eso solo se ve en la app de Yape o Plin del responsable.
+            • No bloqueo pagos ni reviso audios, videos o llamadas.
+
+            Escribe *ayuda* cuando quieras ver este mensaje otra vez.""";
+
+    public static final String CORTESIA = """
+            ¡Con gusto! 🙌 Cuando recibas otro comprobante o un mensaje sospechoso, envíamelo.""";
+
+    /** Texto que no se entendió (se reemplaza por el registro de mensajes en HU-03). */
+    public static final String NO_ENTENDIDO = """
+            No estoy seguro de qué necesitas. Envíame la *captura del comprobante* Yape o Plin, o escribe *ayuda* para ver lo que puedo hacer.""";
 
     public static final String COMPROBANTE_RECIBIDO = """
             ✅ Recibimos tu comprobante (código %s).
             Quedó registrado para revisión. No entregues el producto hasta que el responsable confirme el abono en su app de Yape o Plin.""";
 
     public static final String TIPO_NO_SOPORTADO = """
-            Por ahora solo puedo recibir imágenes de comprobantes Yape o Plin (foto o captura de pantalla). Envíala como imagen, por favor.""";
+            Ese tipo de mensaje no lo puedo revisar (audios, videos, stickers, ubicaciones o contactos). Envíame la *captura* del comprobante o el *texto* del mensaje sospechoso, o escribe *ayuda*.""";
 
     public static final String ARCHIVO_INVALIDO = """
             ⚠️ El archivo no es una imagen válida o pesa más de 5 MB. Envía una captura de pantalla del comprobante.""";

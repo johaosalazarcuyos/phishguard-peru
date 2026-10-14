@@ -7,6 +7,7 @@ import pe.phishguard.comprobante.ComprobanteService;
 import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
+import pe.phishguard.contacto.ContactoService;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Text;
@@ -26,13 +27,64 @@ class MessageProcessorTest {
 
     private ComprobanteService comprobanteService;
     private WhatsAppClient whatsAppClient;
+    private ContactoService contactoService;
     private MessageProcessor processor;
 
     @BeforeEach
     void setUp() {
         comprobanteService = mock(ComprobanteService.class);
         whatsAppClient = mock(WhatsAppClient.class);
-        processor = new MessageProcessor(comprobanteService, whatsAppClient);
+        contactoService = mock(ContactoService.class);
+        processor = new MessageProcessor(comprobanteService, whatsAppClient, contactoService);
+    }
+
+    @Test
+    void daLaBienvenidaEnElPrimerContactoAunqueNoSalude() {
+        when(contactoService.registrar("51987654321")).thenReturn(true);
+
+        processor.process(texto("necesito revisar algo"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.BIENVENIDA);
+    }
+
+    @Test
+    void noRepiteLaBienvenidaAnteUnTextoCualquiera() {
+        processor.process(texto("necesito revisar algo"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.NO_ENTENDIDO);
+        verify(whatsAppClient, never()).sendText(TELEFONO, Mensajes.BIENVENIDA);
+    }
+
+    @Test
+    void muestraLaBienvenidaCuandoPideAyuda() {
+        processor.process(texto("Ayuda por favor"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.BIENVENIDA);
+    }
+
+    @Test
+    void respondeBreveAnteUnaCortesia() {
+        processor.process(texto("Gracias!"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.CORTESIA);
+    }
+
+    @Test
+    void enviaBienvenidaYResultadoSiElPrimerMensajeEsUnaImagen() {
+        when(contactoService.registrar("51987654321")).thenReturn(true);
+        Comprobante comprobante = mock(Comprobante.class);
+        when(comprobante.codigo()).thenReturn("PG-000008");
+        when(comprobante.getEstado()).thenReturn(EstadoComprobante.RECIBIDO);
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Registrado(comprobante));
+
+        processor.process(imagen("image", "image/jpeg"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.BIENVENIDA);
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("PG-000008"));
+    }
+
+    private static Message texto(String cuerpo) {
+        return new Message("wamid.T", "51987654321", null, "1760425200", "text", new Text(cuerpo), null, null);
     }
 
     @Test

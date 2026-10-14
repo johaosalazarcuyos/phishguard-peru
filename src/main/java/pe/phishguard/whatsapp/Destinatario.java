@@ -5,6 +5,11 @@ package pe.phishguard.whatsapp;
  */
 public record Destinatario(String telefono, String userId) {
 
+    /** Identifica al usuario entre mensajes: el BSUID es estable; el teléfono puede no venir. */
+    public String clave() {
+        return tieneTexto(userId) ? userId : telefono;
+    }
+
     public boolean esValido() {
         return tieneTexto(telefono) || tieneTexto(userId);
     }
