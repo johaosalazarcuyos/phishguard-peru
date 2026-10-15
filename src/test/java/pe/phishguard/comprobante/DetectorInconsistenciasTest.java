@@ -100,6 +100,15 @@ class DetectorInconsistenciasTest {
     }
 
     @Test
+    void noMarcaSinCodigoSiLaEtiquetaSeVePeroLosDigitosNo() throws Exception {
+        // Caso real de docs/pruebas/casos/11-yape-borroso-leve.jpg: el desenfoque borró solo los dígitos.
+        var c = comprobante(10, datos(LocalDate.of(2026, 10, 14), LocalTime.of(14, 0), null, "26043158"),
+                "¡Yapeaste!\nS/ 27\nCÓDIGO DE SEGURIDAD\nNro. de operación 26043158");
+
+        assertThat(detector.detectar(c)).isEmpty();
+    }
+
+    @Test
     void detectaMontoInvalido() throws Exception {
         var datos = new DatosComprobante(Billetera.YAPE, BigDecimal.ZERO, LocalDate.of(2026, 10, 14),
                 LocalTime.of(14, 0), null, "158", "1", null);
@@ -113,12 +122,16 @@ class DetectorInconsistenciasTest {
     }
 
     private static Comprobante comprobante(long id, DatosComprobante datos) throws Exception {
+        return comprobante(id, datos, "texto");
+    }
+
+    private static Comprobante comprobante(long id, DatosComprobante datos, String textoOcr) throws Exception {
         var c = new Comprobante("wamid." + id, "51987654321", null, "Rosa", Instant.parse("2026-10-14T14:00:00Z"), null);
         Field f = Comprobante.class.getDeclaredField("id");
         f.setAccessible(true);
         f.set(c, id);
         c.registrarArchivo("image/jpeg", 10, "hash", "x.jpg");
-        c.registrarLectura("texto", datos);
+        c.registrarLectura(textoOcr, datos);
         return c;
     }
 }

@@ -48,9 +48,14 @@ public class GenerarCasosPrueba {
         guardar(yape(ahora.minusMinutes(3), "18.50", "Ana Gut*", null, op(base, 3)), dir, "05-yape-sin-codigo.jpg");
         guardar(bancoPlin(ahora, ahora.minusMinutes(5), "S/80.00", "Jorge Salinas", "4512", opBanco), dir, "06-plin-banco-correcto.jpg");
         guardar(bancoPlin(ahora, ahora.minusMinutes(1), "S/80.00", "Jorge Salinas", "4512", opBanco), dir, "07-plin-banco-operacion-repetida.jpg");
-        guardar(borroso(yape(ahora.minusMinutes(1), "45", "María Tor*", "661", op(base, 5))), dir, "08-yape-borroso.jpg");
+        guardar(borroso(yape(ahora.minusMinutes(1), "45", "María Tor*", "661", op(base, 5)), 10), dir, "08-yape-borroso.jpg");
         guardar(chatProveedor(), dir, "09-captura-chat-proveedor.jpg");
         guardar(foto(), dir, "10-foto-sin-texto.jpg");
+        guardar(borroso(yape(ahora.minusMinutes(2), "27", "Rosa Pal*", "583", op(base, 6)), 3), dir, "11-yape-borroso-leve.jpg");
+        guardar(movido(yape(ahora.minusMinutes(2), "52", "Luis Ver*", "746", op(base, 7)), 25), dir, "12-yape-movido.jpg");
+        guardar(borroso(bancoPlin(ahora, ahora.minusMinutes(3), "S/45.00", "Elena Ríos", "2207",
+                "%012X".formatted((base + 99) * 2_654_435_761L & 0xFFFF_FFFF_FFFFL)), 6), dir, "13-plin-banco-borroso.jpg");
+        guardar(chatWhatsAppPhishing(ahora), dir, "14-chat-whatsapp-phishing.jpg");
         System.out.println("Casos generados en " + dir.toAbsolutePath());
     }
 
@@ -260,9 +265,81 @@ public class GenerarCasosPrueba {
         return m.format(DateTimeFormatter.ofPattern("h:mm")) + (m.getHour() < 12 ? " a.m." : " p.m.");
     }
 
-    /** Borroso: reduce mucho la resolución y la vuelve a ampliar, como una foto movida o tomada de lejos. */
-    private static BufferedImage borroso(BufferedImage original) {
-        int w = original.getWidth() / 10, h = original.getHeight() / 10;
+    // ---------- Chat de WhatsApp: falso soporte que pide validar la cuenta (phishing) ----------
+    private static BufferedImage chatWhatsAppPhishing(LocalDateTime ahora) {
+        var img = lienzo(720, 1280, new Color(0xEF, 0xEA, 0xE2));
+        Graphics2D g = img.createGraphics();
+        suavizar(g);
+        // Barra de estado y cabecera del chat.
+        g.setColor(new Color(0x07, 0x5E, 0x54));
+        g.fillRect(0, 0, 720, 190);
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("SansSerif", Font.BOLD, 26));
+        g.drawString(ahora.format(DateTimeFormatter.ofPattern("h:mm")), 40, 45);
+        g.setColor(new Color(0xB0, 0xBE, 0xC5));
+        g.fillOval(40, 90, 70, 70);
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("SansSerif", Font.BOLD, 32));
+        g.drawString("Soporte Yape Perú ✔", 130, 125);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 22));
+        g.drawString("+51 9XX XXX 731 · en línea", 130, 160);
+
+        String hora = ahora.minusMinutes(6).format(DateTimeFormatter.ofPattern("h:mm")) + (ahora.getHour() < 12 ? " a. m." : " p. m.");
+        int y = burbuja(g, 230, false, hora,
+                "Hola, le saludamos del área de",
+                "seguridad de Yape. Detectamos un",
+                "inicio de sesión sospechoso y su",
+                "cuenta será BLOQUEADA en 2 horas.");
+        y = burbuja(g, y + 24, false, hora,
+                "Para evitarlo, valide sus datos aquí:",
+                "yape-validacion-cuentas.com/seguridad");
+        y = burbuja(g, y + 24, false, hora,
+                "Luego envíenos el código de 6",
+                "dígitos que le llegará por SMS.",
+                "No lo comparta con nadie más.");
+        burbuja(g, y + 24, true, hora, "¿Es en serio? Uso Yape para", "cobrar en mi tienda");
+        franjaPrueba(g, img);
+        g.dispose();
+        return img;
+    }
+
+    /** Burbuja de chat; devuelve la coordenada y de su borde inferior. */
+    private static int burbuja(Graphics2D g, int y, boolean propio, String hora, String... lineas) {
+        g.setFont(new Font("SansSerif", Font.PLAIN, 28));
+        int ancho = 0;
+        for (String l : lineas) {
+            ancho = Math.max(ancho, g.getFontMetrics().stringWidth(l));
+        }
+        ancho += 60;
+        int alto = lineas.length * 40 + 54;
+        int x = propio ? 720 - 30 - ancho : 30;
+        g.setColor(propio ? new Color(0xD9, 0xFD, 0xD3) : Color.WHITE);
+        g.fillRoundRect(x, y, ancho, alto, 24, 24);
+        g.setColor(TEXTO);
+        int ly = y + 42;
+        for (String l : lineas) {
+            g.drawString(l, x + 26, ly);
+            ly += 40;
+        }
+        g.setColor(GRIS);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 20));
+        g.drawString(hora, x + ancho - 20 - g.getFontMetrics().stringWidth(hora), y + alto - 14);
+        return y + alto;
+    }
+
+    /** Foto movida: desenfoque horizontal, como cuando la mano tiembla al tomar la foto. */
+    private static BufferedImage movido(BufferedImage original, int pixeles) {
+        float[] nucleo = new float[pixeles];
+        java.util.Arrays.fill(nucleo, 1f / pixeles);
+        var op = new java.awt.image.ConvolveOp(new java.awt.image.Kernel(pixeles, 1, nucleo),
+                java.awt.image.ConvolveOp.EDGE_NO_OP, null);
+        var destino = new BufferedImage(original.getWidth(), original.getHeight(), BufferedImage.TYPE_INT_RGB);
+        return op.filter(original, destino);
+    }
+
+    /** Borroso: reduce la resolución "factor" veces y la vuelve a ampliar, como una foto tomada de lejos. */
+    private static BufferedImage borroso(BufferedImage original, int factor) {
+        int w = original.getWidth() / factor, h = original.getHeight() / factor;
         var chica = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = chica.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);

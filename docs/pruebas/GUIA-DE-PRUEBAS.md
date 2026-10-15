@@ -31,6 +31,10 @@ sin logos y con la franja "CASO DE PRUEBA · FICTICIO". Enviar en orden: el 02 d
 | `08-yape-borroso.jpg` | HU-05 / HU-08 | ⚠️ "No encontré datos de un comprobante…" y pide una captura más nítida |
 | `09-captura-chat-proveedor.jpg` | HU-03 | 🖼️ "La imagen no parece un comprobante…", código `PM-…` y el enlace `pagos-distribuidora-andina[.]xyz/pedido` |
 | `10-foto-sin-texto.jpg` | HU-05 | ⚠️ "No encontré datos de un comprobante en esta imagen…" |
+| `11-yape-borroso-leve.jpg` | HU-05 | ✅ Se lee igual: el OCR tolera un desenfoque leve. No marca "sin código" aunque los dígitos no se lean |
+| `12-yape-movido.jpg` | HU-05 / HU-08 | ⚠️ "No pudimos leer todos sus datos", muestra el monto leído y pide una captura más nítida |
+| `13-plin-banco-borroso.jpg` | HU-05 / HU-08 | ⚠️ Igual que el anterior, con la constancia bancaria |
+| `14-chat-whatsapp-phishing.jpg` | HU-03 | 🖼️ Captura de un falso "Soporte Yape" que pide validar la cuenta y el código SMS; muestra el enlace `yape-validacion-cuentas[.]com/seguridad` |
 | `../sms-ficticio.jpg` | HU-03 | 🖼️ Captura con el enlace `sunat-pagos-online[.]com/deuda` |
 
 Reenviar la misma imagen dos veces también debe mostrar 🚩 "Esta misma imagen ya se envió antes".

@@ -5,6 +5,7 @@ import pe.phishguard.config.TiempoConfig;
 import pe.phishguard.lectura.Billetera;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -94,12 +95,23 @@ public class DetectorInconsistencias {
         }
     }
 
-    /** Solo si la lectura fue buena: si faltan datos, la ausencia del código puede ser culpa de la imagen. */
+    /**
+     * Solo si la lectura fue buena y la etiqueta tampoco aparece: si se ve "CÓDIGO DE SEGURIDAD" pero no sus dígitos,
+     * es un problema de nitidez de la imagen, no una señal sobre el comprobante.
+     */
     private static void codigoSeguridad(Comprobante c, List<Senal> senales) {
         if (c.getBilletera() == Billetera.YAPE && c.getEstado() == EstadoComprobante.LEIDO
-                && c.getCodigoSeguridad() == null) {
+                && c.getCodigoSeguridad() == null && !mencionaCodigoDeSeguridad(c.getTextoOcr())) {
             senales.add(new Senal(Senal.Tipo.SIN_CODIGO_SEGURIDAD,
                     "No se ve el código de seguridad de 3 dígitos que suelen mostrar los comprobantes de Yape."));
         }
+    }
+
+    private static boolean mencionaCodigoDeSeguridad(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        return t.contains("codigo de seguridad");
     }
 }
