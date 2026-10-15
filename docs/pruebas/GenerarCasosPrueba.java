@@ -56,6 +56,19 @@ public class GenerarCasosPrueba {
         guardar(borroso(bancoPlin(ahora, ahora.minusMinutes(3), "S/45.00", "Elena Ríos", "2207",
                 "%012X".formatted((base + 99) * 2_654_435_761L & 0xFFFF_FFFF_FFFFL)), 6), dir, "13-plin-banco-borroso.jpg");
         guardar(chatWhatsAppPhishing(ahora), dir, "14-chat-whatsapp-phishing.jpg");
+
+        // Tanda de comprobantes "normales" de hoy (sin señales esperadas), la mitad con desenfoque leve.
+        String[][] variados = {
+                {"12.50", "Jorge Hua*", "214"}, {"8", "Milagros Qui*", "907"}, {"150", "Diego Tan*", "365"},
+                {"1200", "Silvia Ram*", "482"}, {"3.90", "Kevin Lóp*", "731"}, {"65", "Patricia Sán*", "158"}};
+        for (int i = 0; i < variados.length; i++) {
+            String[] v = variados[i];
+            var img = yape(ahora.minusMinutes(3 + i * 7L), v[0], v[1], v[2], op(base, 20 + i));
+            boolean leve = i % 2 == 1;
+            guardar(leve ? borroso(img, 3) : img, dir,
+                    "%02d-yape-variado-%s%s.jpg".formatted(15 + i, v[1].split(" ")[0].toLowerCase(Locale.ROOT)
+                            .replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o"), leve ? "-leve" : ""));
+        }
         System.out.println("Casos generados en " + dir.toAbsolutePath());
     }
 

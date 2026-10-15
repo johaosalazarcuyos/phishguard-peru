@@ -35,6 +35,7 @@ sin logos y con la franja "CASO DE PRUEBA · FICTICIO". Enviar en orden: el 02 d
 | `12-yape-movido.jpg` | HU-05 / HU-08 | ⚠️ "No pudimos leer todos sus datos", muestra el monto leído y pide una captura más nítida |
 | `13-plin-banco-borroso.jpg` | HU-05 / HU-08 | ⚠️ Igual que el anterior, con la constancia bancaria |
 | `14-chat-whatsapp-phishing.jpg` | HU-03 | 🖼️ Captura de un falso "Soporte Yape" que pide validar la cuenta y el código SMS; muestra el enlace `yape-validacion-cuentas[.]com/seguridad` |
+| `15` a `20-yape-variado-*.jpg` | HU-05 | ✅ Comprobantes normales de hoy (distintos nombres y montos, de S/ 3.90 a S/ 1,200.00), sin señales. Los `-leve` tienen un desenfoque ligero y también se leen |
 | `../sms-ficticio.jpg` | HU-03 | 🖼️ Captura con el enlace `sunat-pagos-online[.]com/deuda` |
 
 Reenviar la misma imagen dos veces también debe mostrar 🚩 "Esta misma imagen ya se envió antes".

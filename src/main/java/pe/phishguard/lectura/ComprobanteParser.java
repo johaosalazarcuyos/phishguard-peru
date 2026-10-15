@@ -50,11 +50,11 @@ public class ComprobanteParser {
             "fecha", "hora", "monto", "pago", "exitos", "enviado", "envio", "importe", "comision", "entidad",
             "cuenta", "origen", "contacto", "tipo de", "caso de prueba");
     /**
-     * El "S/" en superíndice de Yape el OCR lo suele leer como "SI", "S1", "S|", "$" o "$/". Solo se acepta si la
-     * línea contiene únicamente eso y el monto, para no confundir frases como "si 35 personas".
+     * El "S/" en superíndice de Yape el OCR lo suele leer como "SI", "S1", "S|", "$", "$/" o "$$". Solo se acepta si
+     * la línea contiene únicamente eso y el monto, para no confundir frases como "si 35 personas".
      */
     private static final Pattern MONTO_OCR = Pattern.compile(
-            "(?m)^\\s*(?:S\\s*[/I1l|\\\\]|\\$\\s*/?)\\.?\\s*(\\d{1,3}(?:[.,]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)\\s*$");
+            "(?m)^\\s*[S$]{1,2}\\s*[/I1l|\\\\]?\\.?\\s*(\\d{1,3}(?:[.,]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)\\s*$");
 
     public DatosComprobante parse(String textoOcr) {
         if (textoOcr == null || textoOcr.isBlank()) {

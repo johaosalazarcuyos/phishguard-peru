@@ -234,6 +234,7 @@ class ComprobanteParserTest {
             "S1 35    | 35",
             "$ 60     | 60",
             "$/ 18.50 | 18.50",
+            "$$ 3.90  | 3.90",
             "SI 1,500 | 1500"})
     void aceptaLasConfusionesDelOcrConElSimboloDeSoles(String lineaMonto, String esperado) {
         // Salidas reales de OCR.space para los casos 01, 04 y 05 de docs/pruebas/casos.
