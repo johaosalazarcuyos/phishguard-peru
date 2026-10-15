@@ -170,10 +170,20 @@ public class Comprobante {
             return EstadoComprobante.NO_ES_COMPROBANTE;
         }
         boolean pareceComprobante = identificaOperacion || datos.billetera() != null || datos.monto() != null;
-        int palabras = texto == null || texto.isBlank() ? 0 : texto.trim().split("\\s+").length;
-        return pareceComprobante || palabras < PALABRAS_MINIMAS_CAPTURA
+        return pareceComprobante || palabrasLegibles(texto) < PALABRAS_MINIMAS_CAPTURA
                 ? EstadoComprobante.LECTURA_INSUFICIENTE
                 : EstadoComprobante.NO_ES_COMPROBANTE;
+    }
+
+    /** Palabras con al menos dos letras latinas: la "basura" que devuelve el OCR con una imagen borrosa no cuenta. */
+    static int palabrasLegibles(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return 0;
+        }
+        return (int) Arrays.stream(texto.trim().split("\\s+"))
+                .filter(p -> p.codePoints().filter(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN
+                        && Character.isLetter(c)).count() >= 2)
+                .count();
     }
 
     public void marcarError(String detalle) {

@@ -16,7 +16,8 @@ nuevos. **Vuelve a generarlas cada día de pruebas.** La carpeta `casos/` no se 
 
 ## 2. Imágenes (enviar como foto)
 
-Enviar en este orden; el 02 depende del 01.
+Siguen la disposición del texto de constancias reales (tarjeta de Yape y constancia bancaria de envío a Plin),
+sin logos y con la franja "CASO DE PRUEBA · FICTICIO". Enviar en orden: el 02 depende del 01 y el 07 del 06.
 
 | Archivo | Prueba | Respuesta esperada |
 |---|---|---|
@@ -25,13 +26,20 @@ Enviar en este orden; el 02 depende del 01.
 | `03-yape-fecha-futura.jpg` | HU-06 | ⚠️ 🚩 "La fecha u hora del comprobante es posterior a la actual" |
 | `04-yape-antiguo.jpg` | HU-06 | ⚠️ 🚩 "El comprobante es de hace 6 días…" |
 | `05-yape-sin-codigo.jpg` | HU-06 | ⚠️ 🚩 "No se ve el código de seguridad…" |
-| `06-plin-correcto.jpg` | HU-05 | ✅ Datos leídos (Plin, S/ 80.00, hoy, operación), sin señales |
-| `07-yape-borroso.jpg` | HU-05 / HU-08 | ⚠️ "No pudimos leer todos sus datos", muestra lo poco leído y pide una captura más nítida |
-| `08-captura-chat-proveedor.jpg` | HU-03 | 🖼️ "La imagen no parece un comprobante…", código `PM-…` y el enlace `pagos-distribuidora-andina[.]xyz/pedido` |
-| `09-foto-sin-texto.jpg` | HU-05 | ⚠️ "No encontré datos de un comprobante en esta imagen…" |
+| `06-plin-banco-correcto.jpg` | HU-05 | ✅ Datos leídos (Plin, S/ 80.00, hoy, operación alfanumérica). La hora es la del comprobante, no la de la barra del celular |
+| `07-plin-banco-operacion-repetida.jpg` | HU-06 | ⚠️ 🚩 Operación ya registrada (PG-… del 06) |
+| `08-yape-borroso.jpg` | HU-05 / HU-08 | ⚠️ "No encontré datos de un comprobante…" y pide una captura más nítida |
+| `09-captura-chat-proveedor.jpg` | HU-03 | 🖼️ "La imagen no parece un comprobante…", código `PM-…` y el enlace `pagos-distribuidora-andina[.]xyz/pedido` |
+| `10-foto-sin-texto.jpg` | HU-05 | ⚠️ "No encontré datos de un comprobante en esta imagen…" |
 | `../sms-ficticio.jpg` | HU-03 | 🖼️ Captura con el enlace `sunat-pagos-online[.]com/deuda` |
 
 Reenviar la misma imagen dos veces también debe mostrar 🚩 "Esta misma imagen ya se envió antes".
+
+### Comprobantes reales propios
+
+Se pueden usar constancias **propias** (por ejemplo, un envío de S/ 1.00 a tu propio número) para validar la
+lectura con formatos reales. No usar las de clientes ni terceros, y taparlas antes de ponerlas en el informe o
+el demo. Mientras el OCR sea OCR.space, la imagen se procesa en sus servidores.
 
 ## 3. Textos (copiar y pegar)
 

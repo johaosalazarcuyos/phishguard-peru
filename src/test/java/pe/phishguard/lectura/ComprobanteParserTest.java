@@ -142,6 +142,155 @@ class ComprobanteParserTest {
     }
 
     @Test
+    void leeTransferenciaBancariaAPlinConOperacionAlfanumericaYHoraDelCelular() {
+        // Formato de constancia bancaria de envío a Plin (datos ficticios). "6:47" es la hora del celular.
+        String texto = """
+                6:47
+                5G 88
+                Envío a contactos
+                Operación exitosa
+                14 octubre 2026, 18:47 h
+                Importe enviado
+                S/1.00
+                Entidad de destino Plin
+                Comisión S/ 0.00
+                Número de operación 7F3A9C2B81D4
+                Tipo de operación Envío a contactos
+                Contacto Rosa Pérez
+                •1234
+                Cuenta de origen Cuenta sueldo
+                •5678
+                """;
+
+        DatosComprobante d = parser.parse(texto);
+
+        assertThat(d.billetera()).isEqualTo(Billetera.PLIN);
+        assertThat(d.monto()).isEqualByComparingTo("1.00");
+        assertThat(d.fecha()).isEqualTo(LocalDate.of(2026, 10, 14));
+        assertThat(d.hora()).isEqualTo(LocalTime.of(18, 47));
+        assertThat(d.numeroOperacion()).isEqualTo("7F3A9C2B81D4");
+        assertThat(d.destinatario()).isEqualTo("Rosa Pérez");
+        assertThat(d.esSuficiente()).isTrue();
+    }
+
+    @Test
+    void leeTransferenciaBancariaCuandoElOcrSeparaEtiquetasYValores() {
+        String texto = """
+                Operación exitosa
+                14 octubre 2026, 18:47 h
+                Importe enviado
+                S/1.00
+                Entidad de destino
+                Comisión
+                Número de operación
+                Tipo de operación
+                Contacto
+                Plin
+                S/ 0.00
+                7F3A9C2B81D4
+                Envío a contactos
+                Rosa Pérez
+                """;
+
+        DatosComprobante d = parser.parse(texto);
+
+        assertThat(d.numeroOperacion()).isEqualTo("7F3A9C2B81D4");
+        assertThat(d.monto()).isEqualByComparingTo("1.00");
+        assertThat(d.esSuficiente()).isTrue();
+    }
+
+    @Test
+    void leeElMontoCuandoElOcrConfundeElSimboloEnSuperindice() {
+        // Salida real de OCR.space para docs/pruebas/casos/01-yape-correcto.jpg: "S/" pequeño leído como "SI".
+        String texto = """
+                yape
+                ¡Yapeaste!
+                SI 35
+                Carlos Mén*
+                • 14 oct. 2026 | O 7:05 p.m.
+                CÓDIGO DE SEGURIDAD
+                4 7 2
+                DATOS DE LA TRANSACCIÓN
+                Nro. de celular
+                *** *** 853
+                Destino
+                Yape
+                Nro. de operación
+                39867049
+                CASO DE PRUEBA • FICTICIO • NO VÁLIDO
+                """;
+
+        DatosComprobante d = parser.parse(texto);
+
+        assertThat(d.monto()).isEqualByComparingTo("35");
+        assertThat(d.destinatario()).isEqualTo("Carlos Mén*");
+        assertThat(d.hora()).isEqualTo(LocalTime.of(19, 5));
+        assertThat(d.esSuficiente()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "SI 35    | 35",
+            "S1 35    | 35",
+            "$ 60     | 60",
+            "$/ 18.50 | 18.50",
+            "SI 1,500 | 1500"})
+    void aceptaLasConfusionesDelOcrConElSimboloDeSoles(String lineaMonto, String esperado) {
+        // Salidas reales de OCR.space para los casos 01, 04 y 05 de docs/pruebas/casos.
+        String texto = "¡Yapeaste!\n" + lineaMonto + "\nAna Gut*\n14 oct. 2026 | 7:06 p.m.\nNro. de operación\n39890806";
+
+        assertThat(parser.parse(texto).monto()).isEqualByComparingTo(esperado);
+    }
+
+    @Test
+    void noTomaUnaFraseConSiComoMonto() {
+        assertThat(parser.parse("si 35 personas vienen mañana").monto()).isNull();
+    }
+
+    @Test
+    void noTomaOtraEtiquetaBancariaComoDestinatario() {
+        // Salida real de OCR.space para docs/pruebas/casos/06-plin-banco-correcto.jpg (columnas separadas).
+        String texto = """
+                7:09
+                5G
+                Envio a contactos
+                Operación exitosa
+                14 octubre 2026, 19:04 h
+                Importe enviado
+                S/80.00
+                Entidad de destino
+                Comisión
+                Número de operación
+                Tipo de operación
+                Contacto
+                Cuenta de origen
+                Plin
+                S/ 0.00
+                F6D73BFA07D9
+                Envío a contactos
+                Jorge Salinas
+                •4512
+                Cuenta sueldo
+                •9031
+                CASO DE PRUEBA • FICTICIO • NO VÁLIDO
+                """;
+
+        DatosComprobante d = parser.parse(texto);
+
+        assertThat(d.destinatario()).isNotEqualTo("Cuenta de origen").isNotEqualTo("Comisión");
+        assertThat(d.numeroOperacion()).isEqualTo("F6D73BFA07D9");
+        assertThat(d.hora()).isEqualTo(LocalTime.of(19, 4));
+        assertThat(d.esSuficiente()).isTrue();
+    }
+
+    @Test
+    void noConfundeLaSiguienteEtiquetaConElNumeroDeOperacion() {
+        String texto = "Nro. de operación\nDestino\nS/ 20\n12 oct. 2026\n00918273";
+
+        assertThat(parser.parse(texto).numeroOperacion()).isEqualTo("00918273");
+    }
+
+    @Test
     void noInventaCodigoDeSeguridadSiNoHayEtiqueta() {
         assertThat(parser.parse("plin\nS/ 80.00\n3 1 8\nNro. de operación: 774512").codigoSeguridad()).isNull();
     }

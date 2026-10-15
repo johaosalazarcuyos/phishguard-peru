@@ -36,14 +36,25 @@ public class ComprobanteParser {
     private static final Pattern FECHA_NUMERICA = Pattern.compile("(\\d{1,2})/(\\d{1,2})/(\\d{4})");
     private static final Pattern HORA = Pattern.compile("(\\d{1,2}):(\\d{2})\\s*(?:([ap])\\.?\\s*m\\.?)?");
     private static final Pattern CODIGO_SEGURIDAD = Pattern.compile("codigo de seguridad\\s*(\\d)\\s*(\\d)\\s*(\\d)(?!\\d)");
+    /** Algunos bancos usan números de operación alfanuméricos (p. ej. "83B9AC7D71F2"). */
     private static final Pattern OPERACION = Pattern.compile(
-            "(?:nro\\.?|n\\.?\\s*[°º]|numero|n[uú]m\\.?)\\s*de\\s*operacion\\s*:?\\s*(\\d{5,})");
-    private static final Pattern SOLO_DIGITOS = Pattern.compile("^\\d{6,12}$");
+            "(?:nro\\.?|n\\.?\\s*[°º]|numero|n[uú]m\\.?)\\s*de\\s*operacion\\s*:?\\s*([a-z0-9]{5,20})(?![a-z0-9])");
+    private static final Pattern ETIQUETA_DESTINATARIO = Pattern.compile(
+            "^(contacto|destinatario|beneficiario|enviado a)\\b.*");
+    /** Valor suelto de n.° de operación: 6 a 12 dígitos, o alfanumérico en mayúsculas con al menos 4 dígitos. */
+    private static final Pattern SOLO_DIGITOS = Pattern.compile("^(?:\\d{6,12}|(?=(?:[A-Z]*\\d){4})[A-Z0-9]{6,20})$");
     private static final Pattern DIGITOS_ESPACIADOS = Pattern.compile("^(\\d)\\s+(\\d)\\s+(\\d)$");
     private static final Pattern CELULAR = Pattern.compile("\\*{3}\\s*\\*{3}\\s*(\\d{3})");
     private static final List<String> PALABRAS_CLAVE = List.of(
             "yape", "plin", "codigo", "seguridad", "datos", "transaccion", "operacion", "celular", "destino",
-            "fecha", "hora", "monto", "pago", "exitoso", "enviado");
+            "fecha", "hora", "monto", "pago", "exitos", "enviado", "envio", "importe", "comision", "entidad",
+            "cuenta", "origen", "contacto", "tipo de", "caso de prueba");
+    /**
+     * El "S/" en superíndice de Yape el OCR lo suele leer como "SI", "S1", "S|", "$" o "$/". Solo se acepta si la
+     * línea contiene únicamente eso y el monto, para no confundir frases como "si 35 personas".
+     */
+    private static final Pattern MONTO_OCR = Pattern.compile(
+            "(?m)^\\s*(?:S\\s*[/I1l|\\\\]|\\$\\s*/?)\\.?\\s*(\\d{1,3}(?:[.,]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)\\s*$");
 
     public DatosComprobante parse(String textoOcr) {
         if (textoOcr == null || textoOcr.isBlank()) {
@@ -58,7 +69,7 @@ public class ComprobanteParser {
                 billetera(normal),
                 monto,
                 fecha(normal),
-                hora(normal),
+                hora(normal, posicionFecha(normal)),
                 destinatario(lineas),
                 codigoSeguridad(normal, lineas),
                 numeroOperacion(normal, lineas),
@@ -79,7 +90,15 @@ public class ComprobanteParser {
 
     private static BigDecimal monto(String t) {
         Matcher m = MONTO.matcher(t);
+        if (m.find()) {
+            return normalizarMonto(m.group(1));
+        }
+        m = MONTO_OCR.matcher(t);
         return m.find() ? normalizarMonto(m.group(1)) : null;
+    }
+
+    private static boolean esLineaDeMonto(String linea) {
+        return MONTO.matcher(linea).find() || MONTO_OCR.matcher(linea).find();
     }
 
     /** En Perú se usa coma de miles y punto decimal ("1,500.50"); se toleran variantes del OCR. */
@@ -122,7 +141,31 @@ public class ComprobanteParser {
         return null;
     }
 
-    private static LocalTime hora(String t) {
+    /** Dónde empieza la fecha en el texto, o -1. Sirve para no confundir la hora del comprobante con la del celular. */
+    private static int posicionFecha(String t) {
+        Matcher m = FECHA_TEXTO.matcher(t);
+        if (m.find()) {
+            return m.start();
+        }
+        m = FECHA_NUMERICA.matcher(t);
+        return m.find() ? m.start() : -1;
+    }
+
+    /**
+     * Las capturas suelen incluir la hora del celular en la barra superior ("6:47"); por eso se busca primero
+     * la hora que aparece después de la fecha del comprobante.
+     */
+    private static LocalTime hora(String t, int desde) {
+        if (desde >= 0) {
+            LocalTime cercana = primeraHora(t.substring(desde));
+            if (cercana != null) {
+                return cercana;
+            }
+        }
+        return primeraHora(t);
+    }
+
+    private static LocalTime primeraHora(String t) {
         Matcher m = HORA.matcher(t);
         while (m.find()) {
             int h = Integer.parseInt(m.group(1));
@@ -167,10 +210,13 @@ public class ComprobanteParser {
 
     private static String numeroOperacion(String t, List<String> lineas) {
         Matcher m = OPERACION.matcher(t);
-        if (m.find()) {
-            return m.group(1);
+        while (m.find()) {
+            // Debe tener al menos un dígito: si no, es la siguiente etiqueta ("destino"), no el número.
+            if (m.group(1).chars().anyMatch(Character::isDigit)) {
+                return m.group(1).toUpperCase(Locale.ROOT);
+            }
         }
-        // Respaldo: el OCR separó etiqueta y valor; se toma la última línea formada solo por 6 a 12 dígitos.
+        // Respaldo: el OCR separó etiqueta y valor; se toma la última línea que parece un n.° de operación.
         if (t.contains("operacion")) {
             for (int i = lineas.size() - 1; i >= 0; i--) {
                 String l = lineas.get(i).replace(" ", "");
@@ -189,9 +235,13 @@ public class ComprobanteParser {
 
     /** El nombre suele ser la primera línea con letras después del monto (Yape lo enmascara con "*"). */
     private static String destinatario(List<String> lineas) {
+        String porEtiqueta = destinatarioPorEtiqueta(lineas);
+        if (porEtiqueta != null) {
+            return porEtiqueta;
+        }
         int inicio = -1;
         for (int i = 0; i < lineas.size(); i++) {
-            if (MONTO.matcher(lineas.get(i)).find() || lineas.get(i).matches("^[\\d.,]+$") && i > 0
+            if (esLineaDeMonto(lineas.get(i)) || lineas.get(i).matches("^[\\d.,]+$") && i > 0
                     && lineas.get(i - 1).trim().equals("S/")) {
                 inicio = i + 1;
                 break;
@@ -207,6 +257,24 @@ public class ComprobanteParser {
             boolean esClave = PALABRAS_CLAVE.stream().anyMatch(n::contains);
             if (tieneLetras && !esClave && !FECHA_TEXTO.matcher(n).find()) {
                 return l.length() > 120 ? l.substring(0, 120) : l;
+            }
+        }
+        return null;
+    }
+
+    /** Bancos y Plin: "Contacto Jorge Salinas" o la etiqueta en una línea y el nombre en la siguiente. */
+    private static String destinatarioPorEtiqueta(List<String> lineas) {
+        for (int i = 0; i < lineas.size(); i++) {
+            Matcher m = ETIQUETA_DESTINATARIO.matcher(normalizar(lineas.get(i)));
+            if (!m.matches()) {
+                continue;
+            }
+            String enLinea = lineas.get(i).substring(m.end(1)).replaceFirst("^[\\s:]+", "");
+            String candidato = !enLinea.isBlank() ? enLinea : (i + 1 < lineas.size() ? lineas.get(i + 1) : "");
+            String n = normalizar(candidato);
+            boolean tieneLetras = candidato.chars().filter(Character::isLetter).count() >= 3;
+            if (tieneLetras && PALABRAS_CLAVE.stream().noneMatch(n::contains) && !n.startsWith("tipo")) {
+                return candidato.length() > 120 ? candidato.substring(0, 120) : candidato;
             }
         }
         return null;

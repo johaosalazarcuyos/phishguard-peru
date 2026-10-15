@@ -54,6 +54,16 @@ class ComprobanteTest {
     }
 
     @Test
+    void basuraDelOcrDeUnaImagenBorrosaNoCuentaComoTexto() {
+        // Salida real de OCR.space para docs/pruebas/casos/08-yape-borroso.jpg.
+        String texto = "pepe\nAmd\n�\n45\n٢١٧٩\nاوالها\nالر٦  ٢ ال١ او";
+        Comprobante c = nuevo();
+        c.registrarLectura(texto, new ComprobanteParser().parse(texto));
+
+        assertThat(c.getEstado()).isEqualTo(EstadoComprobante.LECTURA_INSUFICIENTE);
+    }
+
+    @Test
     void comprobanteBorrosoConPocoTextoEsLecturaInsuficiente() {
         Comprobante c = nuevo();
         c.registrarLectura("Yape 1 5", VACIO);
