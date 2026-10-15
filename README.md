@@ -117,6 +117,10 @@ Completa `.env` con los valores anteriores. `WHATSAPP_VERIFY_TOKEN` lo inventas 
 
 En Windows (PowerShell/CMD): `mvnw.cmd spring-boot:run`
 
+Con **Spring Boot DevTools** el backend se reinicia solo (en menos de un segundo) cada vez que se recompila el
+código: con `./mvnw compile` en otra terminal o con *Build* en IntelliJ. Los cambios en `.env` sí requieren
+reiniciarlo a mano (Ctrl + C y volver a ejecutarlo). DevTools no se incluye en el `.jar` de producción.
+
 ### 4. Exponerlo por HTTPS (Meta no acepta localhost)
 
 Con Cloudflare (no requiere cuenta):
