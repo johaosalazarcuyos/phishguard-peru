@@ -23,6 +23,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -132,6 +133,34 @@ class ComprobanteServiceTest {
         var resultado = service.recibir(solicitud());
 
         assertThat(resultado).isInstanceOf(ResultadoRecepcion.ArchivoInvalido.class);
+    }
+
+    @Test
+    void enlazaElReenvioConLaCapturaIlegibleAnteriorDelMismoUsuario() throws Exception {
+        when(whatsAppClient.downloadMedia("MEDIA1")).thenReturn(new DownloadedMedia(new byte[]{1}, "image/jpeg", 1L));
+        var datos = new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"), LocalDate.of(2026, 10, 12),
+                LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853");
+        when(lecturaService.leer(any(), any())).thenReturn(Optional.of(new LecturaService.Lectura("texto", datos)));
+        Comprobante anterior = new Comprobante("wamid.OLD", "51987654321", null, "Rosa", Instant.ofEpochSecond(1760424900), null);
+        var id = Comprobante.class.getDeclaredField("id");
+        id.setAccessible(true);
+        id.set(anterior, 12L);
+        when(repository.findFirstByTelefonoAndEstadoInAndRecibidoEnAfterAndIdNotOrderByIdDesc(
+                eq("51987654321"), any(), eq(Instant.ofEpochSecond(1760423400)), any()))
+                .thenReturn(Optional.of(anterior));
+
+        Comprobante c = ((ResultadoRecepcion.Registrado) service.recibir(solicitud())).comprobante();
+
+        assertThat(c.getReenvioDe()).isEqualTo(12L);
+    }
+
+    @Test
+    void sinCapturaAnteriorNoHayReenvio() {
+        when(whatsAppClient.downloadMedia("MEDIA1")).thenReturn(new DownloadedMedia(new byte[]{1}, "image/jpeg", 1L));
+
+        Comprobante c = ((ResultadoRecepcion.Registrado) service.recibir(solicitud())).comprobante();
+
+        assertThat(c.getReenvioDe()).isNull();
     }
 
     private static SolicitudRecepcion solicitud() {

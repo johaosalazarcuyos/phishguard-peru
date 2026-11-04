@@ -3,6 +3,8 @@ package pe.phishguard.comprobante;
 import org.springframework.data.jpa.repository.JpaRepository;
 import pe.phishguard.lectura.Billetera;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> {
@@ -15,4 +17,11 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
 
     /** HU-06: otra imagen idéntica (mismo hash). */
     Optional<Comprobante> findFirstBySha256AndIdNotOrderByIdAsc(String sha256, Long id);
+
+    /** HU-08: última captura del mismo usuario (por BSUID o teléfono) que no se pudo leer o recibir. */
+    Optional<Comprobante> findFirstByUserIdAndEstadoInAndRecibidoEnAfterAndIdNotOrderByIdDesc(
+            String userId, Collection<EstadoComprobante> estados, Instant desde, Long id);
+
+    Optional<Comprobante> findFirstByTelefonoAndEstadoInAndRecibidoEnAfterAndIdNotOrderByIdDesc(
+            String telefono, Collection<EstadoComprobante> estados, Instant desde, Long id);
 }

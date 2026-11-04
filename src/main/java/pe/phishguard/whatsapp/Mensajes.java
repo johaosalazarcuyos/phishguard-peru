@@ -9,6 +9,7 @@ import pe.phishguard.config.TiempoConfig;
 import pe.phishguard.consulta.Consulta;
 
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -45,8 +46,15 @@ public final class Mensajes {
     public static final String TIPO_NO_SOPORTADO = """
             Ese tipo de mensaje no lo puedo revisar (audios, videos, stickers, ubicaciones o contactos). Envíame la *captura* del comprobante o el *texto* del mensaje sospechoso, o escribe *ayuda*.""";
 
+    /** HU-08: cómo tomar una captura que se pueda leer. */
+    static final String CONSEJOS_CAPTURA = """
+            📸 *Para que pueda leerla:*
+            • Toma una captura de pantalla, no una foto a otra pantalla.
+            • Que se vea el comprobante completo: monto, fecha y N.° de operación.
+            • Sin recortes, sin zoom y sin dedos ni reflejos encima.""";
+
     public static final String ARCHIVO_INVALIDO = """
-            ⚠️ El archivo no es una imagen válida o pesa más de 5 MB. Envía una captura de pantalla del comprobante.""";
+            ⚠️ El archivo no es una imagen válida o pesa más de 5 MB. Envía una captura de pantalla del comprobante (JPG o PNG).""";
 
     public static final String ERROR_RECEPCION = """
             ⚠️ No pudimos recibir la imagen. Vuelve a enviarla, por favor. Si el problema continúa, avisa al responsable del negocio.""";
@@ -61,13 +69,23 @@ public final class Mensajes {
 
     /** Respuesta tras registrar el comprobante, según lo que se pudo leer (HU-05). */
     public static String comprobanteRegistrado(Comprobante c) {
+        String reenvio = c.getReenvioDe() == null ? ""
+                : "🔁 Recibí la nueva captura; reemplaza a PG-%06d.\n".formatted(c.getReenvioDe());
+        return reenvio + respuestaComprobante(c);
+    }
+
+    private static String respuestaComprobante(Comprobante c) {
         boolean alerta = !c.listaSenales().isEmpty();
+        if (c.getEstado() == EstadoComprobante.LECTURA_INSUFICIENTE && c.getReenvioDe() != null) {
+            return segundaLecturaInsuficiente(c);
+        }
         if (c.getEstado() == EstadoComprobante.LECTURA_INSUFICIENTE && datosLeidos(c).isEmpty()) {
             return """
                     ⚠️ No encontré datos de un comprobante en esta imagen (código %s).
-                    Si es un comprobante de Yape o Plin, envía una captura más nítida y completa. \
+                    Si es un comprobante de Yape o Plin, vuelve a enviarlo:
+                    %s
                     Si es otra cosa, cuéntame qué necesitas revisar o escribe *ayuda*."""
-                    .formatted(c.codigo());
+                    .formatted(c.codigo(), CONSEJOS_CAPTURA);
         }
         return switch (c.getEstado()) {
             case LEIDO -> """
@@ -81,15 +99,41 @@ public final class Mensajes {
                     .formatted(alerta ? "⚠️" : "✅", c.codigo(), resultado(nivelDe(c)), datosLeidos(c), bloqueSenales(c),
                             queHacer(c));
             case LECTURA_INSUFICIENTE -> """
-                    ⚠️ Recibimos tu comprobante (código %s), pero no pudimos leer todos sus datos.
+                    ⚠️ Recibimos tu comprobante (código %s), pero no pude leer %s.
                     %s
                     %s%s
-                    Si puedes, envía una captura más nítida y completa del comprobante. %s
-                    Escribe *validar* para ver cómo confirmar el pago en la app."""
-                    .formatted(c.codigo(), resultado(nivelDe(c)), datosLeidos(c).isEmpty() ? "" : "Pudimos leer:\n" + datosLeidos(c) + "\n",
-                            bloqueSenales(c), AVISO_CONFIRMACION);
+                    Vuelve a enviarlo:
+                    %s
+
+                    %s Escribe *validar* para ver cómo confirmar el pago en la app."""
+                    .formatted(c.codigo(), enumerar(c.datosFaltantes()), resultado(nivelDe(c)),
+                            datosLeidos(c).isEmpty() ? "" : "Pude leer:\n" + datosLeidos(c) + "\n",
+                            bloqueSenales(c), CONSEJOS_CAPTURA, AVISO_CONFIRMACION);
             default -> COMPROBANTE_RECIBIDO.formatted(c.codigo()) + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c));
         };
+    }
+
+    /**
+     * HU-08: la captura reenviada tampoco se lee. No se insiste con más fotos: se pasa a la validación en la app.
+     */
+    private static String segundaLecturaInsuficiente(Comprobante c) {
+        String leido = datosLeidos(c).isEmpty() ? "" : "Pude leer:\n" + datosLeidos(c) + "\n";
+        return """
+                ⚠️ Esta captura (código %s) tampoco se lee bien: falta %s.
+                %sNo hace falta que envíes más capturas. Confirma el pago directamente en la app:
+
+                %s""".formatted(c.codigo(), enumerar(c.datosFaltantes()), leido, guiaComprobante(c));
+    }
+
+    /** ["el monto", "la fecha"] → "el monto y la fecha". */
+    static String enumerar(List<String> partes) {
+        if (partes.isEmpty()) {
+            return "algunos datos";
+        }
+        if (partes.size() == 1) {
+            return partes.getFirst();
+        }
+        return String.join(", ", partes.subList(0, partes.size() - 1)) + " y " + partes.getLast();
     }
 
     /** HU-06: inconsistencias encontradas. Son señales para revisar, no la conclusión de que hay fraude. */
@@ -235,7 +279,8 @@ public final class Mensajes {
             case LEIDO -> "✅ Leído. " + resultado(nivelDe(c)) + "\nEstos son los datos que se ven en la imagen:\n"
                     + datosLeidos(c)
                     + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c).stripTrailing());
-            case LECTURA_INSUFICIENTE -> "⚠️ Leído a medias: faltan datos clave. Envía una captura más nítida y completa.\n"
+            case LECTURA_INSUFICIENTE -> "⚠️ Leído a medias: no se ve " + enumerar(c.datosFaltantes())
+                    + ". Envía una captura más nítida y completa, o escribe *validar*.\n"
                     + resultado(nivelDe(c));
             case NO_ES_COMPROBANTE -> "🖼️ No era un comprobante; se registró como captura de un mensaje.";
             case ERROR_RECEPCION -> "❌ No se pudo recibir la imagen. Vuelve a enviarla, por favor.";

@@ -45,8 +45,40 @@ class MensajesTest {
 
         String texto = Mensajes.comprobanteRegistrado(c);
 
-        assertThat(texto).contains("no pudimos leer todos sus datos").contains("• Monto: S/ 20.00")
-                .contains("captura más nítida");
+        assertThat(texto).contains("no pude leer la fecha y el N.° de operación").contains("• Monto: S/ 20.00")
+                .contains("Para que pueda leerla").contains("no una foto a otra pantalla")
+                .contains("*validar*");
+    }
+
+    @Test
+    void elReenvioIndicaQueCapturaReemplaza() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"),
+                LocalDate.of(2026, 10, 12), LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853"));
+        c.registrarReenvioDe(12L);
+
+        assertThat(Mensajes.comprobanteRegistrado(c)).startsWith("🔁 Recibí la nueva captura; reemplaza a PG-000012.")
+                .contains("🟢 *Riesgo bajo*");
+    }
+
+    @Test
+    void siElReenvioTampocoSeLeeNoPideMasCapturasSinoValidarEnLaApp() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("20"),
+                null, null, null, null, null, null));
+        c.registrarReenvioDe(12L);
+
+        String texto = Mensajes.comprobanteRegistrado(c);
+
+        assertThat(texto).contains("tampoco se lee bien: falta la fecha y el N.° de operación")
+                .contains("No hace falta que envíes más capturas")
+                .contains("Cómo confirmar este pago")
+                .doesNotContain("Para que pueda leerla");
+    }
+
+    @Test
+    void enumeraLosDatosFaltantes() {
+        assertThat(Mensajes.enumerar(List.of("el monto"))).isEqualTo("el monto");
+        assertThat(Mensajes.enumerar(List.of("el monto", "la fecha", "el N.° de operación")))
+                .isEqualTo("el monto, la fecha y el N.° de operación");
     }
 
     @Test

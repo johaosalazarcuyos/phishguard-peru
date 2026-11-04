@@ -11,8 +11,10 @@ import pe.phishguard.whatsapp.WhatsAppClient.DownloadedMedia;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -20,6 +22,10 @@ public class ComprobanteService {
 
     private static final Logger log = LoggerFactory.getLogger(ComprobanteService.class);
     private static final Set<String> TIPOS_PERMITIDOS = Set.of("image/jpeg", "image/png", "image/webp");
+    /** HU-08: una captura enviada dentro de este plazo tras una ilegible se toma como su reenvío. */
+    private static final Duration PLAZO_REENVIO = Duration.ofMinutes(30);
+    private static final Set<EstadoComprobante> PIDEN_REENVIO =
+            Set.of(EstadoComprobante.LECTURA_INSUFICIENTE, EstadoComprobante.ERROR_RECEPCION);
 
     private final ComprobanteRepository repository;
     private final WhatsAppClient whatsAppClient;
@@ -84,8 +90,22 @@ public class ComprobanteService {
         lecturaService.leer(contenido, mimeType).ifPresent(l -> comprobante.registrarLectura(l.texto(), l.datos()));
         if (comprobante.getEstado() != EstadoComprobante.NO_ES_COMPROBANTE) {
             comprobante.registrarSenales(detector.detectar(comprobante));
+            capturaAnteriorIlegible(comprobante).ifPresent(a -> comprobante.registrarReenvioDe(a.getId()));
         }
         return new ResultadoRecepcion.Registrado(repository.save(comprobante));
+    }
+
+    private Optional<Comprobante> capturaAnteriorIlegible(Comprobante c) {
+        Instant desde = c.getRecibidoEn().minus(PLAZO_REENVIO);
+        if (c.getUserId() != null && !c.getUserId().isBlank()) {
+            return repository.findFirstByUserIdAndEstadoInAndRecibidoEnAfterAndIdNotOrderByIdDesc(
+                    c.getUserId(), PIDEN_REENVIO, desde, c.getId());
+        }
+        if (c.getTelefono() != null && !c.getTelefono().isBlank()) {
+            return repository.findFirstByTelefonoAndEstadoInAndRecibidoEnAfterAndIdNotOrderByIdDesc(
+                    c.getTelefono(), PIDEN_REENVIO, desde, c.getId());
+        }
+        return Optional.empty();
     }
 
     private static String sha256(byte[] data) {

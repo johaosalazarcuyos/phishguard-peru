@@ -13,6 +13,7 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 | HU-04 | Gestionar estado, error y reintento | ✅ Implementada |
 | HU-05 | Extraer datos visibles del comprobante | ✅ Implementada (OCR.space o Google Cloud Vision) |
 | HU-06 | Detectar inconsistencias de formato y datos | ✅ Implementada |
+| HU-08 | Solicitar reenvío o validación adicional | ✅ Implementada |
 | HU-09 | Validar dominio, subdominio e imitaciones de entidades | ✅ Implementada (sin reputación externa aún) |
 | HU-10 | Detectar señales de phishing e ingeniería social en el texto | ✅ Implementada |
 | HU-11 | Indicar cuando el origen no es verificable | ✅ Implementada |
@@ -83,6 +84,15 @@ Cada mensaje o enlace recibe un resultado estándar, igual que los comprobantes:
   (medias), y suplantación: dice ser de una entidad con un enlace que no es suyo (alta).
 - **Origen no verificable (HU-11):** un dominio que no es oficial ni tiene señales se informa como «no podemos
   verificar quién está detrás», nunca como seguro.
+
+### HU-08 — Reenvío o validación adicional
+
+- Si la captura no se lee, se dice qué faltó («no pude leer la fecha y el N.° de operación») y cómo tomar una
+  captura legible (de pantalla, completa, sin recortes ni reflejos).
+- Una captura enviada por el mismo usuario dentro de 30 minutos se enlaza a la anterior ilegible
+  («reemplaza a PG-000012»).
+- Si el reenvío tampoco se lee, no se piden más fotos: se pasa a validar el pago directamente en la app, con la
+  guía de la HU-13.
 
 ### HU-12 y HU-13 — Alerta y guía de validación
 

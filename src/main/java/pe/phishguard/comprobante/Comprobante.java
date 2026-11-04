@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -98,6 +99,9 @@ public class Comprobante {
 
     @Column(length = 3)
     private String celularParcial;
+
+    /** HU-08: comprobante ilegible del mismo usuario que esta captura vuelve a enviar. */
+    private Long reenvioDe;
 
     /** Inconsistencias detectadas (HU-06), una por línea con el formato "TIPO|detalle". */
     @Column(length = 1500)
@@ -186,6 +190,25 @@ public class Comprobante {
                 .count();
     }
 
+    public void registrarReenvioDe(Long comprobanteAnteriorId) {
+        this.reenvioDe = comprobanteAnteriorId;
+    }
+
+    /** HU-08: datos clave que no se pudieron leer, para pedir una captura mejor. */
+    public List<String> datosFaltantes() {
+        var faltan = new ArrayList<String>();
+        if (monto == null) {
+            faltan.add("el monto");
+        }
+        if (fechaOperacion == null) {
+            faltan.add("la fecha");
+        }
+        if (numeroOperacion == null && codigoSeguridad == null) {
+            faltan.add("el N.° de operación");
+        }
+        return faltan;
+    }
+
     public void marcarError(String detalle) {
         this.estado = EstadoComprobante.ERROR_RECEPCION;
         this.detalleError = detalle == null ? null : detalle.substring(0, Math.min(detalle.length(), 500));
@@ -218,4 +241,5 @@ public class Comprobante {
     public String getCodigoSeguridad() { return codigoSeguridad; }
     public String getNumeroOperacion() { return numeroOperacion; }
     public String getCelularParcial() { return celularParcial; }
+    public Long getReenvioDe() { return reenvioDe; }
 }
