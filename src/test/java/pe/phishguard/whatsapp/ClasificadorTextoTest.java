@@ -22,6 +22,20 @@ class ClasificadorTextoTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"validar", "Validar!", "guía", "¿Cómo verifico un yape?", "como valido un pago",
+            "quiero confirmar si llegó el plin", "necesito ayuda para verificar un pago"})
+    void reconocePedidosDeLaGuiaDeValidacion(String texto) {
+        assertThat(ClasificadorTexto.clasificar(texto)).isEqualTo(Intencion.GUIA_VALIDACION);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Yape: verifica tu cuenta en yape-validacion.online", "Confirma tu pago Yape hoy",
+            "validar yape-validacion.online"})
+    void unaOrdenDeVerificarDeUnEstafadorNoEsPedidoDeGuia(String texto) {
+        assertThat(ClasificadorTexto.clasificar(texto)).isEqualTo(Intencion.OTRO);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"SUNAT: tiene una deuda pendiente, pague aqui", "hola me dijeron que pague en este link urgente hoy mismo",
             "", "   ", "cuanto cuesta"})
     void elRestoEsOtro(String texto) {

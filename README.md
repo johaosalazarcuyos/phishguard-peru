@@ -16,6 +16,8 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 | HU-09 | Validar dominio, subdominio e imitaciones de entidades | ✅ Implementada (sin reputación externa aún) |
 | HU-10 | Detectar señales de phishing e ingeniería social en el texto | ✅ Implementada |
 | HU-11 | Indicar cuando el origen no es verificable | ✅ Implementada |
+| HU-12 | Emitir una alerta accionable | ✅ Implementada |
+| HU-13 | Guiar la validación del ingreso real | ✅ Implementada |
 | HU-14 | Estandarizar el resultado (alto, medio, bajo, no concluyente) | ✅ Implementada |
 
 ### Definición de terminado (SCRUM-03)
@@ -81,6 +83,16 @@ Cada mensaje o enlace recibe un resultado estándar, igual que los comprobantes:
   (medias), y suplantación: dice ser de una entidad con un enlace que no es suyo (alta).
 - **Origen no verificable (HU-11):** un dominio que no es oficial ni tiene señales se informa como «no podemos
   verificar quién está detrás», nunca como seguro.
+
+### HU-12 y HU-13 — Alerta y guía de validación
+
+- **Alerta (HU-12):** si un comprobante tiene señales, o un mensaje sale con riesgo medio o alto, la respuesta
+  termina con «Qué hacer ahora»: pasos numerados (no entregar, no aceptar otra captura como prueba, no abrir el
+  enlace, llamar al banco si ya se dieron datos, etc.).
+- **Guía (HU-13):** cada comprobante leído trae «Cómo confirmar este pago» con sus propios datos (app de Yape o
+  del banco de Plin, monto, fecha, hora y destinatario). Escribiendo *validar* (o «¿cómo verifico un yape?») se
+  recibe la guía general. Un mensaje con enlace o una orden como «verifica tu cuenta Yape» no activa la guía:
+  se analiza como consulta.
 
 ### HU-02 — Criterios de aceptación cubiertos
 
@@ -217,7 +229,6 @@ config/       propiedades, reloj (America/Lima), clientes HTTP y reintentos (HU-
 
 ## Pendiente para siguientes HU
 
-- HU-12/HU-13: alerta accionable y guía para validar el ingreso real.
 - Reputación externa de enlaces (por ejemplo Google Web Risk) detrás de un puerto, como el OCR.
 - Lectura de códigos QR dentro de las imágenes.
 - Datos personales (Ley 29733): definir el tiempo de conservación de imágenes y números.

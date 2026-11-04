@@ -97,7 +97,7 @@ class MensajesTest {
         String texto = Mensajes.consultaRegistrada(consulta);
 
         assertThat(texto).contains("PM-000004").contains("• sunat-pagos[.]com/deuda")
-                .contains("no abras enlaces").doesNotContain("sunat-pagos.com");
+                .contains("No abras el enlace").doesNotContain("sunat-pagos.com");
     }
 
     @Test
@@ -112,7 +112,7 @@ class MensajesTest {
                 .contains("• bit[.]ly/x1\n   ⚠️ Es un enlace acortado")
                 .contains("Señales en el mensaje")
                 .contains("Te apura")
-                .contains("no abras enlaces");
+                .contains("Qué hacer ahora").contains("No abras el enlace");
     }
 
     @Test
@@ -142,6 +142,44 @@ class MensajesTest {
         assertThat(Mensajes.comprobanteRegistrado(limpio)).contains("🟢 *Riesgo bajo*");
         assertThat(Mensajes.comprobanteRegistrado(repetido)).contains("🔴 *Riesgo alto*");
         assertThat(Mensajes.estadoComprobante(repetido)).contains("🔴 *Riesgo alto*");
+    }
+
+    @Test
+    void comprobanteConSenalesTraeAlertaConPasosYGuiaConSusDatos() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"),
+                LocalDate.of(2026, 10, 12), LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853"));
+        c.registrarSenales(List.of(new Senal(Senal.Tipo.IMAGEN_REPETIDA, "Esta imagen ya se envió antes.")));
+
+        String texto = Mensajes.comprobanteRegistrado(c);
+
+        assertThat(texto)
+                .contains("🚨 *Qué hacer ahora:*")
+                .contains("no aceptes otra captura como prueba")
+                .contains("1. El responsable abre la app de Yape del negocio")
+                .contains("un ingreso de *S/ 1,500.00* del 12/10/2026 cerca de las 6:56")
+                .contains("destinatario de la captura (Rosa Pér*) sea el negocio")
+                .contains("4. Si el ingreso no aparece, no entregues el producto.");
+        assertThat(texto.indexOf("Qué hacer ahora")).isLessThan(texto.indexOf("Cómo confirmar este pago"));
+    }
+
+    @Test
+    void comprobanteSinSenalesTraeSoloLaGuia() throws Exception {
+        Comprobante c = comprobante(new DatosComprobante(Billetera.PLIN, new BigDecimal("35.5"),
+                LocalDate.of(2026, 10, 12), null, null, null, "123456", null));
+
+        String texto = Mensajes.comprobanteRegistrado(c);
+
+        assertThat(texto).doesNotContain("Qué hacer ahora")
+                .contains("la app del banco donde el negocio recibe Plin")
+                .contains("un ingreso de *S/ 35.50* del 12/10/2026.")
+                .contains("3. Si el ingreso no aparece");
+    }
+
+    @Test
+    void laGuiaGeneralAdvierteQueLasNotificacionesPuedenSerFalsas() {
+        assertThat(Mensajes.GUIA_VALIDACION).contains("mismo monto").contains("puede ser falso")
+                .contains("no entregues el producto");
+        assertThat(Mensajes.BIENVENIDA).contains("*validar*");
     }
 
     private static Consulta consulta(String texto, List<String> enlaces) throws Exception {

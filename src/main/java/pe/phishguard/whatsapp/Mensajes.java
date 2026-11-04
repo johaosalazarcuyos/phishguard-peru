@@ -23,6 +23,7 @@ public final class Mensajes {
             *Puedes enviarme:*
             📸 La captura del comprobante Yape o Plin que te mostró el cliente. Te digo qué datos se ven y si hay algo raro.
             🔗 Un enlace o mensaje sospechoso (por ejemplo, uno que dice ser de la SUNAT, de un banco o de un proveedor).
+            🔎 La palabra *validar*, y te explico cómo confirmar en la app que un pago llegó de verdad.
 
             *Lo que no hago:*
             • No confirmo que el dinero ingresó: eso solo se ve en la app de Yape o Plin del responsable.
@@ -74,14 +75,17 @@ public final class Mensajes {
                     %s
                     Esto es lo que se ve en la imagen:
                     %s
-                    %sEstos datos se leyeron de la captura; no confirman que el pago exista. %s"""
+                    %sEstos datos se leyeron de la captura; no confirman que el pago exista.
+
+                    %s"""
                     .formatted(alerta ? "⚠️" : "✅", c.codigo(), resultado(nivelDe(c)), datosLeidos(c), bloqueSenales(c),
-                            AVISO_CONFIRMACION);
+                            queHacer(c));
             case LECTURA_INSUFICIENTE -> """
                     ⚠️ Recibimos tu comprobante (código %s), pero no pudimos leer todos sus datos.
                     %s
                     %s%s
-                    Si puedes, envía una captura más nítida y completa del comprobante. %s"""
+                    Si puedes, envía una captura más nítida y completa del comprobante. %s
+                    Escribe *validar* para ver cómo confirmar el pago en la app."""
                     .formatted(c.codigo(), resultado(nivelDe(c)), datosLeidos(c).isEmpty() ? "" : "Pudimos leer:\n" + datosLeidos(c) + "\n",
                             bloqueSenales(c), AVISO_CONFIRMACION);
             default -> COMPROBANTE_RECIBIDO.formatted(c.codigo()) + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c));
@@ -96,7 +100,68 @@ public final class Mensajes {
         }
         var sb = new StringBuilder("🚩 *Señales a revisar:*\n");
         senales.forEach(s -> sb.append("• ").append(s.detalle()).append('\n'));
-        return sb.append("Con estas señales, confirma sí o sí el abono en la app antes de entregar el producto.\n").toString();
+        return sb.toString();
+    }
+
+    /** HU-12: pasos concretos para el trabajador cuando un comprobante tiene señales. */
+    static final String ALERTA_COMPROBANTE = """
+            🚨 *Qué hacer ahora:*
+            1. No entregues el producto todavía: confirma sí o sí el abono en la app.
+            2. Si no aparece, dile al cliente con calma que el pago no figura; no aceptes otra captura como prueba.
+            3. Si insiste o se pone agresivo, no discutas y avisa al responsable.""";
+
+    /** HU-12: pasos concretos ante un mensaje o enlace sospechoso. */
+    static final String ALERTA_CONSULTA = """
+            🚨 *Qué hacer ahora:*
+            1. No abras el enlace ni respondas el mensaje.
+            2. No des claves, códigos ni datos de tarjeta, y no pagues desde ahí.
+            3. Si dice ser de una entidad, entra tú mismo a su web oficial o llama a su central.
+            4. Si ya ingresaste datos, llama de inmediato a tu banco para bloquear tu cuenta o tarjeta.
+            5. Bloquea el número y borra el mensaje.""";
+
+    /** HU-13: cómo confirmar que un pago llegó, cuando el usuario escribe "validar". */
+    public static final String GUIA_VALIDACION = """
+            🔎 *Cómo confirmar que un pago Yape o Plin es real*
+            1. No te guíes por la pantalla del cliente ni por capturas: se pueden editar o reutilizar.
+            2. El responsable abre la app del negocio: Yape, o la app del banco donde recibe Plin.
+            3. Busca en los movimientos un ingreso con el *mismo monto*, la misma fecha y una hora cercana.
+            4. Revisa que el destinatario que muestra la captura sea el negocio o su responsable.
+            5. Si el ingreso no aparece, *no entregues el producto* y explica con calma que el pago aún no figura.
+
+            Ojo: un SMS, correo o notificación de "pago recibido" también puede ser falso. Solo vale lo que se ve en los movimientos de la app.
+            Cuando quieras, envíame la captura y te digo qué se ve en ella.""";
+
+    /** HU-12 y HU-13: alerta si hay señales y, siempre, la guía para comprobar este pago en particular. */
+    private static String queHacer(Comprobante c) {
+        return (c.listaSenales().isEmpty() ? "" : ALERTA_COMPROBANTE + "\n\n") + guiaComprobante(c);
+    }
+
+    /** HU-13: guía con los datos leídos, para buscar ese ingreso exacto en la app. */
+    static String guiaComprobante(Comprobante c) {
+        String app = c.getBilletera() == null ? "la app de Yape o del banco donde el negocio recibe Plin"
+                : switch (c.getBilletera()) {
+                    case YAPE -> "la app de Yape del negocio";
+                    case PLIN -> "la app del banco donde el negocio recibe Plin";
+                };
+        var buscar = new StringBuilder("un ingreso");
+        if (c.getMonto() != null) {
+            buscar.append(" de *S/ ").append(String.format(Locale.US, "%,.2f", c.getMonto())).append('*');
+        }
+        if (c.getFechaOperacion() != null) {
+            buscar.append(" del ").append(c.getFechaOperacion().format(FECHA));
+        }
+        if (c.getHoraOperacion() != null) {
+            buscar.append(" cerca de las ").append(c.getHoraOperacion().format(HORA));
+        }
+        var sb = new StringBuilder("🔎 *Cómo confirmar este pago:*\n")
+                .append("1. El responsable abre ").append(app).append(" (no la pantalla del cliente).\n")
+                .append("2. Busca en los movimientos ").append(buscar).append(".\n");
+        int paso = 3;
+        if (c.getDestinatario() != null && !c.getDestinatario().isBlank()) {
+            sb.append(paso++).append(". Revisa que el destinatario de la captura (").append(c.getDestinatario())
+                    .append(") sea el negocio.\n");
+        }
+        return sb.append(paso).append(". Si el ingreso no aparece, no entregues el producto.").toString();
     }
 
     private static final String CONSEJO_SEGURIDAD = """
@@ -152,7 +217,7 @@ public final class Mensajes {
             case BAJO -> "Los enlaces son de webs oficiales. Aun así, no compartas claves ni códigos: "
                     + "ninguna entidad los pide por mensaje.";
             case NO_CONCLUYENTE -> "No encontrar señales no significa que sea seguro. " + CONSEJO_SEGURIDAD;
-            default -> CONSEJO_SEGURIDAD;
+            case ALTO, MEDIO -> ALERTA_CONSULTA;
         };
     }
 

@@ -82,6 +82,10 @@ public class MessageProcessor {
             responder(remitente, Mensajes.BIENVENIDA);
             return;
         }
+        if (intencion == ClasificadorTexto.Intencion.GUIA_VALIDACION) {
+            responder(remitente, Mensajes.GUIA_VALIDACION);
+            return;
+        }
         if (primerContacto) {
             responder(remitente, Mensajes.BIENVENIDA);
         }

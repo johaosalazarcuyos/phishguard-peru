@@ -1,5 +1,7 @@
 package pe.phishguard.whatsapp;
 
+import pe.phishguard.lectura.ExtractorEnlaces;
+
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Optional;
@@ -16,6 +18,8 @@ public final class ClasificadorTexto {
         SALUDO_O_AYUDA,
         /** "gracias", "ok"…: respuesta breve, sin repetir la bienvenida. */
         CORTESIA,
+        /** "validar", "¿cómo verifico un yape?"…: guía para confirmar el ingreso en la app (HU-13). */
+        GUIA_VALIDACION,
         OTRO
     }
 
@@ -25,6 +29,13 @@ public final class ClasificadorTexto {
     private static final Set<String> CORTESIAS = Set.of(
             "gracias", "muchas gracias", "ok", "okey", "oka", "listo", "vale", "ya", "perfecto", "entendido",
             "genial", "chevere", "de acuerdo", "👍", "🙏", "👌");
+    private static final Set<String> GUIAS = Set.of("validar", "verificar", "comprobar", "guia", "como valido",
+            "como verifico", "como compruebo", "como confirmo");
+    /** Solo preguntas del propio usuario ("cómo verifico un yape"), no órdenes de un estafador ("verifica tu cuenta Yape"). */
+    private static final Pattern PIDE_GUIA = Pattern.compile(
+            "^(como|quiero|necesito|puedo|ayudame a|me ayudas a|para) .*\\b(valid|verific|comprob|comprueb|confirm)\\w*\\b"
+                    + ".*\\b(pago|pagos|yape|yapeo|plin|abono|ingreso|deposito)\\b");
+    private static final int PALABRAS_MAXIMAS_GUIA = 8;
     private static final Pattern NO_LETRAS = Pattern.compile("[^\\p{L}\\p{N}👍🙏👌 ]");
 
     /** "PG-000066", "pg 66", "estado PM-000004". */
@@ -57,6 +68,10 @@ public final class ClasificadorTexto {
         String t = normalizar(texto);
         if (t.isEmpty()) {
             return Intencion.OTRO;
+        }
+        if (!ExtractorEnlaces.contieneEnlace(texto) && (GUIAS.contains(t)
+                || (t.split(" ").length <= PALABRAS_MAXIMAS_GUIA && PIDE_GUIA.matcher(t).find()))) {
+            return Intencion.GUIA_VALIDACION;
         }
         if (t.contains("ayuda") || t.equals("menu") || esFrase(t, SALUDOS)) {
             return Intencion.SALUDO_O_AYUDA;

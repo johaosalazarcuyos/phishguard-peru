@@ -71,6 +71,16 @@ class MessageProcessorTest {
     }
 
     @Test
+    void respondeLaGuiaDeValidacionSinRegistrarConsulta() {
+        when(contactoService.registrar(any())).thenReturn(false);
+
+        processor.process(texto("¿Cómo verifico un yape?"), null);
+
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.GUIA_VALIDACION);
+        verify(consultaService, never()).registrarTexto(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void registraUnEnlaceComoConsulta() {
         Consulta consulta = consultaMock(TipoConsulta.ENLACE, "PM-000004", List.of("sunat-pagos.com/deuda"));
         when(consultaService.registrarTexto(any(), any(), any(), any(), any(), any())).thenReturn(Optional.of(consulta));
