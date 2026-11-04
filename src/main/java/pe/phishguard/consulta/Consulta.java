@@ -9,13 +9,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
+import pe.phishguard.analisis.NivelRiesgo;
 
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Mensaje, enlace o captura sospechosa enviada por un trabajador (HU-03). Su análisis llega en HU-09/HU-10.
+ * Mensaje, enlace o captura sospechosa enviada por un trabajador (HU-03), con su nivel de riesgo (HU-14).
  */
 @Entity
 @Table(name = "consulta")
@@ -54,6 +55,11 @@ public class Consulta {
     /** Si es una captura, comprobante (registro de imagen) donde quedó guardado el archivo. */
     private Long comprobanteId;
 
+    /** Resultado del análisis al registrarla (HU-09, HU-10, HU-14). Nulo en consultas anteriores al análisis. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20, columnDefinition = "varchar(20)")
+    private NivelRiesgo nivelRiesgo;
+
     protected Consulta() {
     }
 
@@ -78,6 +84,10 @@ public class Consulta {
         return enlaces == null ? List.of() : Arrays.asList(enlaces.split("\n"));
     }
 
+    public void registrarNivelRiesgo(NivelRiesgo nivel) {
+        this.nivelRiesgo = nivel;
+    }
+
     public Long getId() { return id; }
     public String getWaMessageId() { return waMessageId; }
     public String getTelefono() { return telefono; }
@@ -87,4 +97,5 @@ public class Consulta {
     public TipoConsulta getTipo() { return tipo; }
     public String getTexto() { return texto; }
     public Long getComprobanteId() { return comprobanteId; }
+    public NivelRiesgo getNivelRiesgo() { return nivelRiesgo; }
 }

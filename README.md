@@ -9,10 +9,14 @@ Spring Boot 4.1 · Java 21 · H2 (desarrollo).
 |---|---|---|
 | HU-01 | Definir bienvenida y alcance del asistente | ✅ Implementada |
 | HU-02 | Recibir comprobantes Yape/Plin por WhatsApp | ✅ Implementada |
-| HU-03 | Recibir mensajes, enlaces y capturas sospechosas | ✅ Implementada (el análisis del enlace es HU-09/HU-10) |
+| HU-03 | Recibir mensajes, enlaces y capturas sospechosas | ✅ Implementada |
 | HU-04 | Gestionar estado, error y reintento | ✅ Implementada |
 | HU-05 | Extraer datos visibles del comprobante | ✅ Implementada (OCR.space o Google Cloud Vision) |
 | HU-06 | Detectar inconsistencias de formato y datos | ✅ Implementada |
+| HU-09 | Validar dominio, subdominio e imitaciones de entidades | ✅ Implementada (sin reputación externa aún) |
+| HU-10 | Detectar señales de phishing e ingeniería social en el texto | ✅ Implementada |
+| HU-11 | Indicar cuando el origen no es verificable | ✅ Implementada |
+| HU-14 | Estandarizar el resultado (alto, medio, bajo, no concluyente) | ✅ Implementada |
 
 ### Definición de terminado (SCRUM-03)
 
@@ -57,6 +61,26 @@ Señales que se muestran al trabajador (no son una conclusión de fraude):
 | Monto no válido (cero o negativo) | Alta |
 | Comprobante de hace más de un día | Media |
 | Yape sin código de seguridad (con lectura completa) | Media |
+
+### HU-09, HU-10, HU-11 y HU-14 — Análisis y resultado
+
+Cada mensaje o enlace recibe un resultado estándar, igual que los comprobantes:
+
+| Resultado | Cuándo |
+|---|---|
+| 🔴 Riesgo alto | Alguna señal alta, o tres señales medias juntas |
+| 🟠 Riesgo medio | Una o dos señales medias |
+| 🟢 Riesgo bajo | Todos los enlaces son de webs oficiales y no hay señales (comprobante: leído sin señales) |
+| ⚪ No concluyente | Sin señales, pero con un sitio desconocido o sin enlace (comprobante: lectura incompleta) |
+
+- **Enlaces (HU-09):** catálogo de dominios oficiales en `analisis/Entidades` (SUNAT, gob.pe, BCP, Interbank,
+  BBVA, Scotiabank, Banco de la Nación, Yape, Plin, Serpost). Señales altas: dominio que menciona o se parece
+  a una entidad sin ser suyo, «@» que esconde el destino, dirección IP, letras de otros alfabetos. Medias:
+  acortadores y terminaciones inusuales (.xyz, .online…).
+- **Texto (HU-10):** pide claves o códigos (alta), urgencia, amenaza, premio e invitación a entrar a un enlace
+  (medias), y suplantación: dice ser de una entidad con un enlace que no es suyo (alta).
+- **Origen no verificable (HU-11):** un dominio que no es oficial ni tiene señales se informa como «no podemos
+  verificar quién está detrás», nunca como seguro.
 
 ### HU-02 — Criterios de aceptación cubiertos
 
@@ -186,12 +210,14 @@ whatsapp/     webhook, firma, cliente Cloud API, procesamiento, clasificación d
 comprobante/  comprobantes: entidad, recepción, almacenamiento e inconsistencias (HU-06)
 lectura/      OCR (OCR.space / Google Vision) y lectura de datos del comprobante (HU-05)
 consulta/     mensajes, enlaces y capturas sospechosas (HU-03)
+analisis/     dominios oficiales, señales de engaño y resultado estándar (HU-09, HU-10, HU-11, HU-14)
 contacto/     primer contacto de cada usuario (HU-01)
 config/       propiedades, reloj (America/Lima), clientes HTTP y reintentos (HU-04)
 ```
 
 ## Pendiente para siguientes HU
 
-- HU-09/HU-10: análisis de enlaces (lista blanca de dominios, reputación) y señales de phishing.
+- HU-12/HU-13: alerta accionable y guía para validar el ingreso real.
+- Reputación externa de enlaces (por ejemplo Google Web Risk) detrás de un puerto, como el OCR.
 - Lectura de códigos QR dentro de las imágenes.
 - Datos personales (Ley 29733): definir el tiempo de conservación de imágenes y números.

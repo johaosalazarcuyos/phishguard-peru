@@ -1,5 +1,8 @@
 package pe.phishguard.whatsapp;
 
+import pe.phishguard.analisis.Analisis;
+import pe.phishguard.analisis.EnlaceAnalizado;
+import pe.phishguard.analisis.NivelRiesgo;
 import pe.phishguard.comprobante.Comprobante;
 import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.config.TiempoConfig;
@@ -68,15 +71,18 @@ public final class Mensajes {
         return switch (c.getEstado()) {
             case LEIDO -> """
                     %s Recibimos tu comprobante (código %s).
+                    %s
                     Esto es lo que se ve en la imagen:
                     %s
                     %sEstos datos se leyeron de la captura; no confirman que el pago exista. %s"""
-                    .formatted(alerta ? "⚠️" : "✅", c.codigo(), datosLeidos(c), bloqueSenales(c), AVISO_CONFIRMACION);
+                    .formatted(alerta ? "⚠️" : "✅", c.codigo(), resultado(nivelDe(c)), datosLeidos(c), bloqueSenales(c),
+                            AVISO_CONFIRMACION);
             case LECTURA_INSUFICIENTE -> """
                     ⚠️ Recibimos tu comprobante (código %s), pero no pudimos leer todos sus datos.
+                    %s
                     %s%s
                     Si puedes, envía una captura más nítida y completa del comprobante. %s"""
-                    .formatted(c.codigo(), datosLeidos(c).isEmpty() ? "" : "Pudimos leer:\n" + datosLeidos(c) + "\n",
+                    .formatted(c.codigo(), resultado(nivelDe(c)), datosLeidos(c).isEmpty() ? "" : "Pudimos leer:\n" + datosLeidos(c) + "\n",
                             bloqueSenales(c), AVISO_CONFIRMACION);
             default -> COMPROBANTE_RECIBIDO.formatted(c.codigo()) + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c));
         };
@@ -97,7 +103,7 @@ public final class Mensajes {
             Mientras tanto: no abras enlaces de ese mensaje, no ingreses claves ni datos de tarjetas y no pagues desde ahí. \
             Si dice ser de una entidad (SUNAT, un banco, Yape), entra tú mismo a su web oficial o llama a su central.""";
 
-    /** HU-03: respuesta al registrar un mensaje, enlace o captura. El análisis llega en HU-09/HU-10. */
+    /** HU-03 + HU-09/HU-10/HU-11/HU-14: respuesta al registrar un mensaje, enlace o captura, con su análisis. */
     public static String consultaRegistrada(Consulta c) {
         String encabezado = switch (c.getTipo()) {
             case ENLACE -> "🔗 Recibí tu consulta (código %s).".formatted(c.codigo());
@@ -105,12 +111,49 @@ public final class Mensajes {
             case CAPTURA -> "🖼️ La imagen no parece un comprobante de Yape o Plin; la registré como captura de un mensaje (código %s)."
                     .formatted(c.codigo());
         };
-        var sb = new StringBuilder(encabezado).append('\n');
-        if (!c.listaEnlaces().isEmpty()) {
-            sb.append(c.listaEnlaces().size() == 1 ? "Enlace encontrado:\n" : "Enlaces encontrados:\n");
-            c.listaEnlaces().forEach(e -> sb.append("• ").append(desactivarEnlace(e)).append('\n'));
+        return encabezado + "\n" + analisisConsulta(c);
+    }
+
+    /** HU-14: una línea con el resultado estándar, igual para comprobantes y consultas. */
+    static String resultado(NivelRiesgo nivel) {
+        return "%s *%s*: %s".formatted(nivel.icono(), nivel.etiqueta(), nivel.explicacion());
+    }
+
+    private static NivelRiesgo nivelDe(Comprobante c) {
+        return Analisis.comprobante(c.getEstado(), c.listaSenales());
+    }
+
+    /** Resultado, revisión de cada enlace (HU-09/HU-11), señales del texto (HU-10) y qué hacer. */
+    private static String analisisConsulta(Consulta c) {
+        var analisis = Analisis.consulta(c.getTexto(), c.listaEnlaces());
+        var sb = new StringBuilder(resultado(analisis.nivel())).append('\n');
+        if (!analisis.enlaces().isEmpty()) {
+            sb.append(analisis.enlaces().size() == 1 ? "\n*Enlace revisado:*\n" : "\n*Enlaces revisados:*\n");
+            analisis.enlaces().forEach(e -> sb.append("• ").append(desactivarEnlace(e.enlace())).append('\n')
+                    .append("   ").append(veredictoEnlace(e)).append('\n'));
         }
-        return sb.append("Quedó registrado para revisión. ").append(CONSEJO_SEGURIDAD).toString();
+        if (!analisis.senalesTexto().isEmpty()) {
+            sb.append("\n🚩 *Señales en el mensaje:*\n");
+            analisis.senalesTexto().forEach(s -> sb.append("• ").append(s.detalle()).append('\n'));
+        }
+        return sb.append('\n').append(consejo(analisis.nivel())).toString();
+    }
+
+    private static String veredictoEnlace(EnlaceAnalizado e) {
+        return switch (e.clasificacion()) {
+            case OFICIAL -> "✅ Web oficial de %s.".formatted(e.entidad());
+            case SOSPECHOSO -> "⚠️ " + e.senal().detalle();
+            case NO_VERIFICABLE -> "❔ No está entre las webs oficiales que conocemos: no podemos verificar quién está detrás.";
+        };
+    }
+
+    private static String consejo(NivelRiesgo nivel) {
+        return switch (nivel) {
+            case BAJO -> "Los enlaces son de webs oficiales. Aun así, no compartas claves ni códigos: "
+                    + "ninguna entidad los pide por mensaje.";
+            case NO_CONCLUYENTE -> "No encontrar señales no significa que sea seguro. " + CONSEJO_SEGURIDAD;
+            default -> CONSEJO_SEGURIDAD;
+        };
     }
 
     public static final String CODIGO_NO_ENCONTRADO = """
@@ -122,10 +165,13 @@ public final class Mensajes {
     /** HU-04: estado de un comprobante consultado por su código. */
     public static String estadoComprobante(Comprobante c) {
         String estado = switch (c.getEstado()) {
-            case RECIBIDO -> "📥 Recibido. La imagen está guardada, pero no se leyeron sus datos automáticamente.";
-            case LEIDO -> "✅ Leído. Estos son los datos que se ven en la imagen:\n" + datosLeidos(c)
+            case RECIBIDO -> "📥 Recibido. La imagen está guardada, pero no se leyeron sus datos automáticamente.\n"
+                    + resultado(nivelDe(c));
+            case LEIDO -> "✅ Leído. " + resultado(nivelDe(c)) + "\nEstos son los datos que se ven en la imagen:\n"
+                    + datosLeidos(c)
                     + (c.listaSenales().isEmpty() ? "" : "\n" + bloqueSenales(c).stripTrailing());
-            case LECTURA_INSUFICIENTE -> "⚠️ Leído a medias: faltan datos clave. Envía una captura más nítida y completa.";
+            case LECTURA_INSUFICIENTE -> "⚠️ Leído a medias: faltan datos clave. Envía una captura más nítida y completa.\n"
+                    + resultado(nivelDe(c));
             case NO_ES_COMPROBANTE -> "🖼️ No era un comprobante; se registró como captura de un mensaje.";
             case ERROR_RECEPCION -> "❌ No se pudo recibir la imagen. Vuelve a enviarla, por favor.";
         };
@@ -140,8 +186,8 @@ public final class Mensajes {
             case MENSAJE -> "Mensaje";
             case CAPTURA -> "Captura de mensaje";
         };
-        return "%s *%s* (enviado el %s)\n📋 Registrado y pendiente de revisión. %s".formatted(
-                tipo, c.codigo(), FECHA_HORA_REGISTRO.format(c.getRecibidoEn()), CONSEJO_SEGURIDAD);
+        return "%s *%s* (enviado el %s)\n%s".formatted(
+                tipo, c.codigo(), FECHA_HORA_REGISTRO.format(c.getRecibidoEn()), analisisConsulta(c));
     }
 
     /** "sunat.com/pago" → "sunat[.]com/pago": así WhatsApp no lo convierte en un enlace que se pueda tocar por error. */

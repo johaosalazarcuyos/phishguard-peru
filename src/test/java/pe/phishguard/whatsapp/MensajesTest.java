@@ -100,6 +100,59 @@ class MensajesTest {
                 .contains("no abras enlaces").doesNotContain("sunat-pagos.com");
     }
 
+    @Test
+    void consultaMuestraElResultadoYPorQueEsSospechosoCadaEnlace() throws Exception {
+        String texto = Mensajes.consultaRegistrada(consulta(
+                "SUNAT: su RUC será bloqueado. Regularice hoy en sunat-pagos.com o vea bit.ly/x1",
+                List.of("sunat-pagos.com", "bit.ly/x1")));
+
+        assertThat(texto)
+                .contains("🔴 *Riesgo alto*")
+                .contains("• sunat-pagos[.]com\n   ⚠️ Menciona a SUNAT, pero no es su web oficial (sunat.gob.pe).")
+                .contains("• bit[.]ly/x1\n   ⚠️ Es un enlace acortado")
+                .contains("Señales en el mensaje")
+                .contains("Te apura")
+                .contains("no abras enlaces");
+    }
+
+    @Test
+    void consultaConEnlaceOficialEsRiesgoBajoPeroRecuerdaNoDarClaves() throws Exception {
+        String texto = Mensajes.consultaRegistrada(consulta("consulta tu RUC en sunat.gob.pe", List.of("sunat.gob.pe")));
+
+        assertThat(texto).contains("🟢 *Riesgo bajo*").contains("✅ Web oficial de SUNAT.")
+                .contains("no compartas claves");
+    }
+
+    @Test
+    void consultaConSitioDesconocidoNoSeDaPorSegura() throws Exception {
+        String texto = Mensajes.consultaRegistrada(consulta("mira mitiendita.com", List.of("mitiendita.com")));
+
+        assertThat(texto).contains("⚪ *No concluyente*").contains("❔ No está entre las webs oficiales")
+                .contains("no significa que sea seguro");
+    }
+
+    @Test
+    void comprobanteMuestraElResultadoEstandar() throws Exception {
+        Comprobante limpio = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"),
+                LocalDate.of(2026, 10, 12), LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853"));
+        Comprobante repetido = comprobante(new DatosComprobante(Billetera.YAPE, new BigDecimal("1500"),
+                LocalDate.of(2026, 10, 12), LocalTime.of(18, 56), "Rosa Pér*", "158", "26043158", "853"));
+        repetido.registrarSenales(List.of(new Senal(Senal.Tipo.OPERACION_REPETIDA, "Ya se registró antes.")));
+
+        assertThat(Mensajes.comprobanteRegistrado(limpio)).contains("🟢 *Riesgo bajo*");
+        assertThat(Mensajes.comprobanteRegistrado(repetido)).contains("🔴 *Riesgo alto*");
+        assertThat(Mensajes.estadoComprobante(repetido)).contains("🔴 *Riesgo alto*");
+    }
+
+    private static Consulta consulta(String texto, List<String> enlaces) throws Exception {
+        var consulta = new Consulta("wamid.C", "51987654321", null, "Rosa", Instant.now(),
+                enlaces.isEmpty() ? TipoConsulta.MENSAJE : TipoConsulta.ENLACE, texto, enlaces, null);
+        Field id = Consulta.class.getDeclaredField("id");
+        id.setAccessible(true);
+        id.set(consulta, 9L);
+        return consulta;
+    }
+
     private static Comprobante comprobante(DatosComprobante datos) throws Exception {
         Comprobante c = new Comprobante("wamid.X", "51987654321", null, "Rosa", Instant.now(), null);
         Field id = Comprobante.class.getDeclaredField("id");

@@ -2,6 +2,7 @@ package pe.phishguard.consulta;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import pe.phishguard.analisis.Analisis;
 import pe.phishguard.comprobante.Comprobante;
 import pe.phishguard.lectura.ExtractorEnlaces;
 
@@ -9,7 +10,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * HU-03: registra mensajes, enlaces y capturas sospechosas.
+ * HU-03: registra mensajes, enlaces y capturas sospechosas, junto con su nivel de riesgo (HU-14).
  */
 @Service
 public class ConsultaService {
@@ -38,6 +39,7 @@ public class ConsultaService {
     }
 
     private Optional<Consulta> guardar(Consulta consulta) {
+        consulta.registrarNivelRiesgo(Analisis.consulta(consulta.getTexto(), consulta.listaEnlaces()).nivel());
         if (repository.findByWaMessageId(consulta.getWaMessageId()).isPresent()) {
             return Optional.empty();
         }
