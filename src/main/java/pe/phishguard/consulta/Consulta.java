@@ -7,7 +7,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import pe.phishguard.analisis.NivelRiesgo;
 
@@ -45,7 +44,7 @@ public class Consulta {
     @Column(nullable = false, length = 10, columnDefinition = "varchar(10)")
     private TipoConsulta tipo;
 
-    @Lob
+    @Column(length = 20000)
     private String texto;
 
     /** Enlaces encontrados, uno por línea. */

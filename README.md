@@ -1,7 +1,7 @@
 # PhishGuard Perú — Backend
 
 Asistente por WhatsApp que ayuda a las MYPES a revisar comprobantes Yape/Plin.
-Spring Boot 4.1 · Java 21 · H2 (desarrollo).
+Spring Boot 4.1 · Java 21 · PostgreSQL 17 + Flyway.
 
 ## Estado
 
@@ -155,11 +155,20 @@ cp .env.example .env
 
 Completa `.env` con los valores anteriores. `WHATSAPP_VERIFY_TOKEN` lo inventas tú.
 
-### 3. Levantar el backend
+### 3. Levantar PostgreSQL y el backend
 
 ```bash
+docker compose up -d
 ./mvnw spring-boot:run
 ```
+
+`docker compose up -d` levanta PostgreSQL 17 en `localhost:5432` (base, usuario y clave `phishguard`). Requiere
+Docker Desktop con WSL2. Flyway crea las tablas al arrancar a partir de `src/main/resources/db/migration`;
+Hibernate solo verifica que coincidan (`ddl-auto=validate`). Un cambio de esquema va en una migración nueva
+(`V2__descripcion.sql`), nunca editando una ya aplicada.
+
+Sin Docker, como respaldo temporal, se puede usar H2 en modo PostgreSQL (ver `.env.example`).
+Para correr también el backend en Docker: `docker compose --profile app up -d --build`.
 
 En Windows (PowerShell/CMD): `mvnw.cmd spring-boot:run`
 
@@ -215,8 +224,8 @@ Desde un número verificado, escribe al número de prueba:
 - "hola" → mensaje de bienvenida.
 - Una captura de comprobante → `✅ Recibimos tu comprobante (código PG-000001)…`
 
-Registros: consola H2 en <http://localhost:8080/h2-console> (desactivada por defecto; actívala con `H2_CONSOLE=true` en `.env` y **solo con el túnel apagado**)
-(JDBC URL `jdbc:h2:file:./data/phishguard;AUTO_SERVER=TRUE`, usuario `sa`, sin contraseña).
+Registros: conéctate a PostgreSQL (`localhost:5432`, base `phishguard`) desde IntelliJ (*Database*) o DBeaver.
+Estado del servicio: <http://localhost:8080/actuator/health>.
 Imágenes: `storage/comprobantes/AAAA/MM/`.
 
 ## Pruebas
@@ -224,6 +233,17 @@ Imágenes: `storage/comprobantes/AAAA/MM/`.
 ```bash
 ./mvnw test
 ```
+
+Las pruebas usan H2 en memoria y aplican las mismas migraciones de Flyway, así que también verifican el esquema.
+
+## Despliegue
+
+El `Dockerfile` construye la imagen del backend. En la plataforma (Railway, Render u otra):
+- Crear un PostgreSQL y definir `DB_URL` (formato `jdbc:postgresql://host:puerto/base`), `DB_USER` y `DB_PASSWORD`.
+- Copiar las variables de `.env` (WhatsApp y OCR). El puerto se toma de `PORT`.
+- Verificación de salud: `/actuator/health`.
+- Configurar en Meta la URL fija `https://<servicio>/webhook/whatsapp`.
+- Las imágenes se guardan en `/data/comprobantes`: montar un volumen persistente ahí.
 
 ## Estructura
 

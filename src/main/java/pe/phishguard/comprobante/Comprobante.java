@@ -7,7 +7,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import pe.phishguard.lectura.Billetera;
 import pe.phishguard.lectura.DatosComprobante;
@@ -74,7 +73,7 @@ public class Comprobante {
 
     // --- Datos visibles leídos por OCR (HU-05). Lo que muestra la imagen, no una confirmación del pago. ---
 
-    @Lob
+    @Column(length = 20000)
     private String textoOcr;
 
     @Enumerated(EnumType.STRING)
