@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Recuperar contraseña')}"></head>
+<body>
+<main class="acceso">
+    <div class="tarjeta">
+        <h1>Recuperar contraseña</h1>
+        <div th:if="${enviado}">
+            <div class="aviso exito">Si el usuario existe y tiene un WhatsApp registrado, le enviamos un enlace.
+                Vence en 15 minutos y sirve una sola vez.</div>
+            <p class="chico">¿No llegó? Con el número de prueba de Meta, el WhatsApp del administrador debe haber
+                escrito al bot en las últimas 24 horas.</p>
+            <a class="boton secundario" th:href="@{/panel/login}">Volver al inicio de sesión</a>
+        </div>
+        <div th:unless="${enviado}">
+            <p class="sub">Te enviaremos un enlace al WhatsApp registrado de tu cuenta.</p>
+            <form th:action="@{/panel/recuperar}" method="post">
+                <label for="usuario">Usuario</label>
+                <input id="usuario" name="usuario" autocomplete="username" required autofocus maxlength="40">
+                <button type="submit" class="ancho">Enviar enlace</button>
+            </form>
+            <p class="chico"><a th:href="@{/panel/login}">Volver al inicio de sesión</a></p>
+        </div>
+    </div>
+</main>
+</body>
+</html>

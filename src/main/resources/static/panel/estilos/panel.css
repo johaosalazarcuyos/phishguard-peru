@@ -1,0 +1,184 @@
+/* Panel administrador de PhishGuard Perú. Sin estilos en línea: la política CSP solo permite este archivo. */
+:root {
+    --fondo: #f5f6f8;
+    --superficie: #ffffff;
+    --texto: #1d2330;
+    --suave: #5d6677;
+    --borde: #dde1e8;
+    --marca: #0f5bd8;
+    --marca-oscura: #0b46a8;
+    --alto: #c62828;
+    --alto-fondo: #fdecec;
+    --medio: #b45309;
+    --medio-fondo: #fff4e5;
+    --bajo: #1b7f3b;
+    --bajo-fondo: #e8f6ed;
+    --neutro: #5d6677;
+    --neutro-fondo: #eef0f4;
+    --radio: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --fondo: #12151c;
+        --superficie: #1b2029;
+        --texto: #e7eaf0;
+        --suave: #a2abbb;
+        --borde: #2e3542;
+        --marca: #5b9bff;
+        --marca-oscura: #8bb8ff;
+        --alto: #ff8a80;
+        --alto-fondo: #3a1c1c;
+        --medio: #ffb74d;
+        --medio-fondo: #3a2a14;
+        --bajo: #7bd88f;
+        --bajo-fondo: #17301f;
+        --neutro: #b3bccb;
+        --neutro-fondo: #262c37;
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+    line-height: 1.5;
+}
+
+a { color: var(--marca); }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+.sub { color: var(--suave); margin: 0 0 20px; }
+.chico { font-size: .85rem; color: var(--suave); }
+.mono { font-family: ui-monospace, Consolas, monospace; }
+
+/* --- Estructura --- */
+.barra {
+    display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+    padding: 12px 24px; background: var(--superficie); border-bottom: 1px solid var(--borde);
+}
+.logo { font-weight: 700; color: var(--texto); text-decoration: none; }
+.logo span { color: var(--marca); }
+.menu { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+.menu a {
+    padding: 6px 12px; border-radius: 8px; color: var(--suave); text-decoration: none; font-weight: 500;
+}
+.menu a:hover { background: var(--fondo); color: var(--texto); }
+.menu a.activo { background: var(--neutro-fondo); color: var(--texto); }
+.usuario { display: flex; align-items: center; gap: 12px; font-size: .9rem; color: var(--suave); }
+.usuario form { margin: 0; }
+.contenido { max-width: 1180px; margin: 0 auto; padding: 28px 24px 48px; }
+
+.tarjeta {
+    background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+    padding: 20px; margin-bottom: 20px;
+}
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 800px) { .dos { grid-template-columns: 1fr; } }
+
+.cifra { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.cifra.alto { color: var(--alto); }
+.cifra.medio { color: var(--medio); }
+
+/* --- Acceso (login, código, recuperación) --- */
+.acceso { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.acceso .tarjeta { width: 100%; max-width: 420px; padding: 28px; }
+.acceso h1 { margin-bottom: 8px; }
+.qr { display: flex; justify-content: center; margin: 16px 0; }
+.qr canvas, .qr img { background: #fff; padding: 8px; border-radius: 8px; }
+.secreto {
+    font-family: ui-monospace, Consolas, monospace; font-size: 1.05rem; letter-spacing: .04em;
+    background: var(--neutro-fondo); padding: 10px; border-radius: 8px; text-align: center; word-break: break-all;
+}
+ol.pasos { padding-left: 20px; margin: 0 0 12px; }
+ol.pasos li { margin-bottom: 4px; }
+
+/* --- Formularios --- */
+label { display: block; font-weight: 600; font-size: .9rem; margin: 12px 0 4px; }
+input, select, textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--borde); border-radius: 8px;
+    background: var(--superficie); color: var(--texto); font: inherit;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--marca); outline-offset: 1px; }
+input.codigo { font-size: 1.6rem; letter-spacing: .3em; text-align: center; font-family: ui-monospace, monospace; }
+.ayuda { font-size: .82rem; color: var(--suave); margin-top: 4px; }
+
+button, .boton {
+    display: inline-block; padding: 9px 16px; border: 0; border-radius: 8px; background: var(--marca);
+    color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+button:hover, .boton:hover { background: var(--marca-oscura); }
+button.ancho { width: 100%; margin-top: 16px; }
+button.secundario, .boton.secundario { background: var(--neutro-fondo); color: var(--texto); }
+button.peligro { background: var(--alto); }
+button.enlace { background: none; color: var(--marca); padding: 0; font-weight: 500; }
+button.enlace:hover { text-decoration: underline; background: none; }
+
+.filtros { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+.filtros label { margin-top: 0; }
+@media (max-width: 900px) { .filtros { grid-template-columns: 1fr 1fr; } }
+
+/* --- Mensajes --- */
+.aviso { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: .92rem; }
+.aviso.error { background: var(--alto-fondo); color: var(--alto); }
+.aviso.exito { background: var(--bajo-fondo); color: var(--bajo); }
+.aviso.info { background: var(--neutro-fondo); color: var(--texto); }
+.aviso ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* --- Tablas --- */
+.tabla-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th {
+    text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--suave);
+    padding: 8px 10px; border-bottom: 1px solid var(--borde);
+}
+td { padding: 10px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tr.retirado td { color: var(--suave); }
+td.resumen { max-width: 380px; }
+
+/* --- Niveles de riesgo (HU-14) --- */
+.nivel {
+    display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600;
+    white-space: nowrap;
+}
+.nivel-alto { background: var(--alto-fondo); color: var(--alto); }
+.nivel-medio { background: var(--medio-fondo); color: var(--medio); }
+.nivel-bajo { background: var(--bajo-fondo); color: var(--bajo); }
+.nivel-no-concluyente, .nivel-ninguno { background: var(--neutro-fondo); color: var(--neutro); }
+.etiqueta {
+    display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: .78rem; background: var(--neutro-fondo);
+}
+.etiqueta.activo { background: var(--bajo-fondo); color: var(--bajo); }
+.etiqueta.retirado { background: var(--alto-fondo); color: var(--alto); }
+
+/* --- Detalle --- */
+dl.datos { display: grid; grid-template-columns: 180px 1fr; gap: 6px 16px; margin: 0; }
+dl.datos dt { color: var(--suave); font-size: .9rem; }
+dl.datos dd { margin: 0; }
+@media (max-width: 600px) { dl.datos { grid-template-columns: 1fr; } dl.datos dd { margin-bottom: 8px; } }
+.imagen-comprobante { max-width: 100%; max-height: 520px; border: 1px solid var(--borde); border-radius: 8px; }
+pre.texto {
+    white-space: pre-wrap; word-break: break-word; background: var(--neutro-fondo); padding: 12px;
+    border-radius: 8px; font-size: .88rem; max-height: 320px; overflow: auto; margin: 0;
+}
+ul.lista { margin: 0; padding-left: 18px; }
+ul.lista li { margin-bottom: 6px; }
+
+.linea-tiempo { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--borde); }
+.linea-tiempo li { position: relative; padding: 0 0 14px 18px; }
+.linea-tiempo li::before {
+    content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--marca);
+}
+.linea-tiempo .cuando { font-size: .82rem; color: var(--suave); }
+
+.paginacion { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 16px; }
+.acciones-fila { display: flex; gap: 8px; align-items: center; }
+details.retirar summary { cursor: pointer; color: var(--alto); font-size: .88rem; }
+details.retirar form { margin-top: 8px; display: grid; gap: 6px; min-width: 240px; }
+.vacio { text-align: center; color: var(--suave); padding: 24px; }

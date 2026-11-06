@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Inicio')}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <h1>Resumen de los últimos 7 días</h1>
+    <p class="sub">Comprobantes y mensajes revisados por el bot de WhatsApp.</p>
+
+    <div class="rejilla">
+        <div class="tarjeta">
+            <div class="chico">Revisiones</div>
+            <div class="cifra" th:text="${resumen.revisiones()}">0</div>
+        </div>
+        <div class="tarjeta">
+            <div class="chico">🔴 Riesgo alto</div>
+            <div class="cifra alto" th:text="${resumen.riesgoAlto()}">0</div>
+        </div>
+        <div class="tarjeta">
+            <div class="chico">🟠 Riesgo medio</div>
+            <div class="cifra medio" th:text="${resumen.riesgoMedio()}">0</div>
+        </div>
+    </div>
+
+    <section class="tarjeta">
+        <h2>Lo más reciente</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Código</th><th>Fecha</th><th>Tipo</th><th>Resumen</th><th>Resultado</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${resumen.recientes()}">
+                    <td><a class="mono" th:href="@{${r.url()}}" th:text="${r.codigo()}">PG-000001</a></td>
+                    <td th:text="${@formatos.fechaHora(r.recibidoEn())}">fecha</td>
+                    <td th:text="${r.tipo().etiqueta()}">tipo</td>
+                    <td class="resumen" th:text="${r.resumen()}">resumen</td>
+                    <td><span th:replace="~{fragmentos :: nivel(${r.nivel()})}"></span></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(resumen.recientes())}">
+                    <td colspan="5" class="vacio">Aún no hay revisiones en estos días.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p><a th:href="@{/panel/historial}">Ver todo el historial →</a></p>
+    </section>
+</main>
+</body>
+</html>

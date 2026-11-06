@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera(${c.codigo()})}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <p><a th:href="@{/panel/historial}">← Historial</a></p>
+    <h1><span th:text="${revision.tipo().etiqueta()}">Mensaje</span>
+        <span class="mono" th:text="${c.codigo()}">PM-000001</span></h1>
+    <p class="sub">Resultado registrado: <span th:replace="~{fragmentos :: nivel(${c.nivelRiesgo})}"></span></p>
+
+    <div class="aviso info" th:if="${c.nivelRiesgo != null and c.nivelRiesgo != analisis.nivel()}">
+        Con la lista blanca actual, este mensaje saldría
+        <strong th:text="${analisis.nivel().etiqueta()}">nivel</strong>: la lista cambió después de revisarlo.
+    </div>
+
+    <section class="tarjeta">
+        <h2>Mensaje recibido</h2>
+        <pre class="texto" th:text="${c.texto ?: '(sin texto)'}">texto</pre>
+    </section>
+
+    <div class="dos">
+        <section class="tarjeta">
+            <h2>Enlaces revisados</h2>
+            <ul class="lista" th:unless="${#lists.isEmpty(analisis.enlaces())}">
+                <li th:each="e : ${analisis.enlaces()}">
+                    <span class="mono" th:text="${e.dominio() ?: e.enlace()}">dominio</span><br>
+                    <span th:switch="${e.clasificacion().name()}">
+                        <span th:case="'OFICIAL'" th:text="|✅ Web oficial de ${e.entidad()}|">oficial</span>
+                        <span th:case="'SOSPECHOSO'" th:text="|⚠️ ${e.senal().detalle()}|">sospechoso</span>
+                        <span th:case="*">❔ No está en la lista blanca: no se puede verificar quién está detrás.</span>
+                    </span>
+                </li>
+            </ul>
+            <p th:if="${#lists.isEmpty(analisis.enlaces())}" class="chico">El mensaje no tenía enlaces.</p>
+        </section>
+        <section class="tarjeta">
+            <h2>Señales en el texto</h2>
+            <ul class="lista" th:unless="${#lists.isEmpty(analisis.senalesTexto())}">
+                <li th:each="s : ${analisis.senalesTexto()}" th:text="${s.detalle()}">señal</li>
+            </ul>
+            <p th:if="${#lists.isEmpty(analisis.senalesTexto())}" class="chico">No se encontraron señales de engaño
+                en el texto.</p>
+        </section>
+    </div>
+
+    <div class="dos">
+        <section class="tarjeta">
+            <h2>Trazabilidad</h2>
+            <ul class="linea-tiempo">
+                <li>
+                    <div class="cuando" th:text="${@formatos.fechaHoraSegundos(c.recibidoEn)}">fecha</div>
+                    Recibido por WhatsApp de <strong th:text="${c.nombreRemitente ?: 'sin nombre'}">nombre</strong>
+                    (<span class="mono" th:text="${c.telefono ?: c.userId}">tel</span>).
+                </li>
+                <li th:if="${captura}">
+                    <div class="cuando">Al recibirlo</div>
+                    Era una imagen: el texto se leyó por OCR de
+                    <a class="mono" th:href="@{/panel/historial/comprobantes/{id}(id=${captura.id})}"
+                       th:text="${captura.codigo()}">PG</a>.
+                </li>
+                <li>
+                    <div class="cuando">Al recibirlo</div>
+                    Analizado: <span th:text="${c.nivelRiesgo != null ? c.nivelRiesgo.etiqueta() : 'sin nivel (anterior al análisis)'}">nivel</span>.
+                </li>
+            </ul>
+        </section>
+        <section th:replace="~{fragmentos :: accesos(${accesos})}"></section>
+    </div>
+</main>
+</body>
+</html>

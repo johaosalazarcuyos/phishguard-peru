@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="cabecera(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title th:text="${titulo} + ' · PhishGuard Perú'">PhishGuard Perú</title>
+    <link rel="stylesheet" th:href="@{/panel/estilos/panel.css}">
+</head>
+<body>
+<header class="barra" th:fragment="menu">
+    <a class="logo" th:href="@{/panel}">PhishGuard <span>Perú</span></a>
+    <nav class="menu">
+        <a th:href="@{/panel}" th:classappend="${seccion == 'inicio'} ? 'activo'">Inicio</a>
+        <a th:href="@{/panel/historial}" th:classappend="${seccion == 'historial'} ? 'activo'">Historial</a>
+        <a th:href="@{/panel/lista-blanca}" th:classappend="${seccion == 'lista-blanca'} ? 'activo'">Lista blanca</a>
+        <a th:href="@{/panel/auditoria}" th:classappend="${seccion == 'auditoria'} ? 'activo'">Auditoría</a>
+    </nav>
+    <div class="usuario">
+        <span><strong th:text="${usuarioActual}">admin</strong> · <span th:text="${rolActual}">Administrador</span></span>
+        <form th:action="@{/panel/salir}" method="post">
+            <button type="submit" class="secundario">Salir</button>
+        </form>
+    </div>
+</header>
+
+<span th:fragment="nivel(n)" class="nivel" th:classappend="${@formatos.claseNivel(n)}"
+      th:text="${n == null} ? 'Sin nivel' : ${n.icono() + ' ' + n.etiqueta()}">Riesgo</span>
+
+<section th:fragment="accesos(lista)" class="tarjeta">
+    <h2>Quién consultó este registro</h2>
+    <p class="chico">HU-21: cada vez que alguien abre este detalle queda registrado.</p>
+    <table>
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>IP</th></tr></thead>
+        <tbody>
+        <tr th:each="a : ${lista}">
+            <td th:text="${@formatos.fechaHoraSegundos(a.fecha)}">fecha</td>
+            <td th:text="${a.usuario}">usuario</td>
+            <td class="mono" th:text="${a.ip}">ip</td>
+        </tr>
+        </tbody>
+    </table>
+</section>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Historial')}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <h1>Historial de revisiones</h1>
+    <p class="sub">Todo lo que el bot recibió: comprobantes, mensajes, enlaces y capturas, con su resultado.</p>
+
+    <form class="tarjeta filtros" th:action="@{/panel/historial}" method="get">
+        <div>
+            <label for="q">Buscar</label>
+            <input id="q" name="q" th:value="${q}" maxlength="100"
+                   placeholder="Código, teléfono, N.° de operación, dominio o texto">
+        </div>
+        <div>
+            <label for="tipo">Tipo</label>
+            <select id="tipo" name="tipo">
+                <option value="">Todos</option>
+                <option th:each="t : ${tipos}" th:value="${t}" th:text="${t.etiqueta()}"
+                        th:selected="${t == tipo}">Tipo</option>
+            </select>
+        </div>
+        <div>
+            <label for="nivel">Resultado</label>
+            <select id="nivel" name="nivel">
+                <option value="">Todos</option>
+                <option th:each="n : ${niveles}" th:value="${n}" th:text="${n.etiqueta()}"
+                        th:selected="${n == nivel}">Nivel</option>
+            </select>
+        </div>
+        <div>
+            <label for="desde">Desde</label>
+            <input id="desde" name="desde" type="date" th:value="${pagina.desde()}">
+        </div>
+        <div>
+            <label for="hasta">Hasta</label>
+            <input id="hasta" name="hasta" type="date" th:value="${pagina.hasta()}">
+        </div>
+        <div><button type="submit">Filtrar</button></div>
+    </form>
+
+    <section class="tarjeta">
+        <p class="chico" th:text="|${pagina.total()} resultado(s) del ${@formatos.fecha(pagina.desde())} al ${@formatos.fecha(pagina.hasta())}|">
+            resultados</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                <tr><th>Código</th><th>Fecha</th><th>Tipo</th><th>Remitente</th><th>Resumen</th><th>Estado</th>
+                    <th>Resultado</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${pagina.elementos()}">
+                    <td><a class="mono" th:href="@{${r.url()}}" th:text="${r.codigo()}">PG-000001</a></td>
+                    <td th:text="${@formatos.fechaHora(r.recibidoEn())}">fecha</td>
+                    <td th:text="${r.tipo().etiqueta()}">tipo</td>
+                    <td>
+                        <div th:text="${r.remitente() ?: 'Sin nombre'}">nombre</div>
+                        <div class="chico mono" th:text="${r.telefonoEnmascarado()}">•••123</div>
+                    </td>
+                    <td class="resumen" th:text="${r.resumen()}">resumen</td>
+                    <td th:text="${r.estado()}">estado</td>
+                    <td><span th:replace="~{fragmentos :: nivel(${r.nivel()})}"></span></td>
+                </tr>
+                <tr th:if="${pagina.total() == 0}">
+                    <td colspan="7" class="vacio">No hay revisiones con esos filtros.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="paginacion" th:if="${pagina.totalPaginas() > 1}">
+            <a th:if="${pagina.hayAnterior()}" class="boton secundario"
+               th:href="@{/panel/historial(q=${q},tipo=${tipo},nivel=${nivel},desde=${pagina.desde()},hasta=${pagina.hasta()},pagina=${pagina.pagina() - 1})}">← Anterior</a>
+            <span class="chico" th:text="|Página ${pagina.pagina() + 1} de ${pagina.totalPaginas()}|">Página</span>
+            <a th:if="${pagina.haySiguiente()}" class="boton secundario"
+               th:href="@{/panel/historial(q=${q},tipo=${tipo},nivel=${nivel},desde=${pagina.desde()},hasta=${pagina.hasta()},pagina=${pagina.pagina() + 1})}">Siguiente →</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

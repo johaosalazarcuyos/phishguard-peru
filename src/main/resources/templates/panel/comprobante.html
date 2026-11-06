@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera(${c.codigo()})}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <p><a th:href="@{/panel/historial}">← Historial</a></p>
+    <h1>Comprobante <span class="mono" th:text="${c.codigo()}">PG-000001</span></h1>
+    <p class="sub"><span th:replace="~{fragmentos :: nivel(${nivel})}"></span>
+        <span th:text="${nivel.explicacion()}">explicación</span></p>
+
+    <div class="dos">
+        <section class="tarjeta">
+            <h2>Datos que se ven en la imagen</h2>
+            <dl class="datos">
+                <dt>Estado</dt><dd th:text="${estado}">Leído</dd>
+                <dt>Billetera</dt><dd th:text="${c.billetera != null} ? ${c.billetera.nombre()} : '—'">Yape</dd>
+                <dt>Monto</dt><dd th:text="${@formatos.monto(c.monto)}">S/ 0.00</dd>
+                <dt>Fecha y hora</dt>
+                <dd th:text="|${@formatos.fecha(c.fechaOperacion)} ${@formatos.hora(c.horaOperacion)}|">fecha</dd>
+                <dt>Destinatario</dt><dd th:text="${c.destinatario ?: '—'}">destinatario</dd>
+                <dt>N.° de operación</dt><dd class="mono" th:text="${c.numeroOperacion ?: '—'}">123</dd>
+                <dt>Código de seguridad</dt><dd class="mono" th:text="${c.codigoSeguridad ?: '—'}">123</dd>
+                <dt>Celular (parcial)</dt><dd class="mono" th:text="${c.celularParcial ?: '—'}">123</dd>
+                <dt th:if="${c.detalleError}">Error</dt><dd th:if="${c.detalleError}" th:text="${c.detalleError}">error</dd>
+            </dl>
+            <p class="chico">Son los datos visibles en la captura, no una confirmación del pago.</p>
+        </section>
+
+        <section class="tarjeta">
+            <h2>Imagen</h2>
+            <img th:if="${imagen}" class="imagen-comprobante" th:src="@{/panel/historial/comprobantes/{id}/imagen(id=${c.id})}"
+                 alt="Captura del comprobante">
+            <p th:unless="${imagen}" class="chico">La imagen ya no está disponible en el servidor (el disco del plan
+                gratuito se borra en cada despliegue). Sus datos y su hash siguen registrados.</p>
+            <dl class="datos">
+                <dt>Tipo y tamaño</dt>
+                <dd th:text="|${c.mimeType ?: '—'} · ${c.tamanoBytes != null ? c.tamanoBytes / 1024 + ' KB' : '—'}|">jpg</dd>
+                <dt>SHA-256</dt><dd class="mono chico" th:text="${c.sha256 ?: '—'}">hash</dd>
+            </dl>
+        </section>
+    </div>
+
+    <section class="tarjeta">
+        <h2>Señales detectadas</h2>
+        <ul class="lista" th:unless="${#lists.isEmpty(c.listaSenales())}">
+            <li th:each="s : ${c.listaSenales()}">
+                <strong th:text="${s.esAlta()} ? 'Grave' : 'Revisar'">Grave</strong> ·
+                <span th:text="${s.detalle()}">detalle</span>
+            </li>
+        </ul>
+        <p th:if="${#lists.isEmpty(c.listaSenales())}" class="chico">No se encontraron señales.</p>
+    </section>
+
+    <div class="dos">
+        <section class="tarjeta">
+            <h2>Trazabilidad</h2>
+            <ul class="linea-tiempo">
+                <li th:if="${anterior}">
+                    <div class="cuando" th:text="${@formatos.fechaHora(anterior.recibidoEn)}">fecha</div>
+                    Reemplaza a <a class="mono" th:href="@{/panel/historial/comprobantes/{id}(id=${anterior.id})}"
+                                   th:text="${anterior.codigo()}">PG</a>, que no se pudo leer (HU-08).
+                </li>
+                <li>
+                    <div class="cuando" th:text="${@formatos.fechaHoraSegundos(c.recibidoEn)}">fecha</div>
+                    Recibido por WhatsApp de <strong th:text="${c.nombreRemitente ?: 'sin nombre'}">nombre</strong>
+                    (<span class="mono" th:text="${c.telefono ?: c.userId}">tel</span>).
+                    <span th:if="${c.leyenda}">Texto: «<span th:text="${c.leyenda}">leyenda</span>».</span>
+                </li>
+                <li>
+                    <div class="cuando">Al recibirlo</div>
+                    Lectura automática: <span th:text="${estado}">estado</span>; resultado
+                    <span th:text="${nivel.etiqueta()}">nivel</span>.
+                </li>
+                <li th:if="${consulta}">
+                    <div class="cuando">Al recibirlo</div>
+                    No era un comprobante: se registró como la consulta
+                    <a class="mono" th:href="@{/panel/historial/consultas/{id}(id=${consulta.id})}"
+                       th:text="${consulta.codigo()}">PM</a>.
+                </li>
+                <li th:each="r : ${reenvios}">
+                    <div class="cuando" th:text="${@formatos.fechaHora(r.recibidoEn)}">fecha</div>
+                    El usuario lo reenvió como <a class="mono" th:href="@{/panel/historial/comprobantes/{id}(id=${r.id})}"
+                                                  th:text="${r.codigo()}">PG</a>.
+                </li>
+            </ul>
+        </section>
+        <section th:replace="~{fragmentos :: accesos(${accesos})}"></section>
+    </div>
+
+    <section class="tarjeta" th:if="${c.textoOcr}">
+        <h2>Texto leído por OCR</h2>
+        <pre class="texto" th:text="${c.textoOcr}">texto</pre>
+    </section>
+</main>
+</body>
+</html>

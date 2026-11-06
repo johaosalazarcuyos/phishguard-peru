@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Nueva contraseña')}"></head>
+<body>
+<main class="acceso">
+    <div class="tarjeta">
+        <h1>Nueva contraseña</h1>
+        <div th:unless="${valido}">
+            <div class="aviso error">El enlace venció o ya se usó.</div>
+            <a class="boton" th:href="@{/panel/recuperar}">Pedir otro enlace</a>
+        </div>
+        <div th:if="${valido}">
+            <div class="aviso error" th:if="${errores}">
+                No se pudo cambiar:
+                <ul><li th:each="e : ${errores}" th:text="${e}">error</li></ul>
+            </div>
+            <form th:action="@{/panel/recuperar/{t}(t=${token})}" method="post">
+                <label for="password">Nueva contraseña</label>
+                <input id="password" name="password" type="password" autocomplete="new-password" required
+                       minlength="12" maxlength="72">
+                <p class="ayuda">Al menos 12 caracteres, con letras y números, sin tu nombre de usuario.</p>
+                <label for="confirmacion">Repítela</label>
+                <input id="confirmacion" name="confirmacion" type="password" autocomplete="new-password" required
+                       minlength="12" maxlength="72">
+                <button type="submit" class="ancho">Guardar contraseña</button>
+            </form>
+            <p class="chico">Tu segundo factor sigue activo: al entrar te pediremos el código de la aplicación.</p>
+        </div>
+    </div>
+</main>
+</body>
+</html>

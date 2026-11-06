@@ -9,6 +9,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pe.phishguard.acceso.AccesoService;
+import pe.phishguard.acceso.SeguridadConfig;
+import pe.phishguard.auditoria.AuditoriaService;
 import pe.phishguard.config.WhatsAppProperties;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
 
@@ -28,7 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(WebhookController.class)
-@Import(SignatureVerifier.class)
+// Con la configuración de seguridad real: el webhook debe seguir abierto (sin sesión ni CSRF), protegido por su firma
+@Import({SignatureVerifier.class, SeguridadConfig.class})
 @EnableConfigurationProperties(WhatsAppProperties.class)
 @TestPropertySource(properties = {
         "whatsapp.verify-token=token-prueba",
@@ -55,6 +59,12 @@ class WebhookControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    AccesoService accesoService;
+
+    @MockitoBean
+    AuditoriaService auditoriaService;
 
     @MockitoBean
     private MessageProcessor messageProcessor;

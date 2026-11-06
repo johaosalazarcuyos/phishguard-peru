@@ -27,6 +27,19 @@ services:
         sync: false
       - key: OCRSPACE_API_KEY
         sync: false
+      # Panel administrador (E05): el primer administrador se crea al arrancar si no hay ninguno
+      - key: PANEL_ADMIN_USUARIO
+        sync: false
+      - key: PANEL_ADMIN_PASSWORD
+        sync: false
+      - key: PANEL_ADMIN_NOMBRE
+        sync: false
+      - key: PANEL_ADMIN_TELEFONO
+        sync: false
+      - key: PANEL_URL_BASE
+        value: https://phishguard-peru.onrender.com
+      - key: PANEL_COOKIE_SEGURA
+        value: "true"
       - key: OCR_PROVEEDOR
         value: ocrspace
       - key: WHATSAPP_GRAPH_VERSION

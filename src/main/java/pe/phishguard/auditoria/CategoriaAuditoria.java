@@ -1,0 +1,10 @@
+package pe.phishguard.auditoria;
+
+public enum CategoriaAuditoria {
+    /** Inicios de sesión, segundo factor, bloqueos y recuperación de contraseña (E05). */
+    ACCESO,
+    /** Consulta del detalle de una revisión (E06, HU-21). */
+    HISTORIAL,
+    /** Altas y retiros de dominios oficiales (E07, HU-25). */
+    LISTA_BLANCA
+}

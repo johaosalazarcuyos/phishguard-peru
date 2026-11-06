@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Activar segundo factor')}"></head>
+<body>
+<main class="acceso">
+    <div class="tarjeta">
+        <h1>Activa el segundo factor</h1>
+        <p class="sub">Es obligatorio: protege el panel aunque alguien conozca tu contraseña.</p>
+        <ol class="pasos">
+            <li>Instala <strong>Google Authenticator</strong> o <strong>Microsoft Authenticator</strong> en tu
+                celular.</li>
+            <li>Toca <strong>+</strong> y escanea este código QR.</li>
+            <li>Escribe el código de 6 dígitos que aparece.</li>
+        </ol>
+        <div id="qr" class="qr" th:attr="data-uri=${uri}"></div>
+        <p class="chico">¿No puedes escanear? Elige «Ingresar una clave» y escribe:</p>
+        <div class="secreto" th:text="${secreto}">ABCD EFGH</div>
+
+        <div class="aviso error" th:if="${error}" th:text="${error}">Código incorrecto</div>
+        <form th:action="@{/panel/2fa/activar}" method="post">
+            <label for="codigo">Código de 6 dígitos</label>
+            <input id="codigo" name="codigo" class="codigo" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"
+                   autocomplete="one-time-code" required>
+            <button type="submit" class="ancho">Activar y entrar</button>
+        </form>
+        <form th:action="@{/panel/salir}" method="post">
+            <button type="submit" class="enlace">Cancelar</button>
+        </form>
+    </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script th:src="@{/panel/js/qr.js}"></script>
+</body>
+</html>

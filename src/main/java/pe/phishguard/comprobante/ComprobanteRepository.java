@@ -5,6 +5,7 @@ import pe.phishguard.lectura.Billetera;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> {
@@ -24,4 +25,13 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
 
     Optional<Comprobante> findFirstByTelefonoAndEstadoInAndRecibidoEnAfterAndIdNotOrderByIdDesc(
             String telefono, Collection<EstadoComprobante> estados, Instant desde, Long id);
+
+    /** E06: comprobantes de un rango de fechas, del más reciente al más antiguo. */
+    List<Comprobante> findByRecibidoEnGreaterThanEqualAndRecibidoEnLessThanOrderByRecibidoEnDescIdDesc(
+            Instant desde, Instant hasta);
+
+    /** HU-21: capturas que reemplazaron a esta (HU-08). */
+    List<Comprobante> findByReenvioDeOrderByIdAsc(Long id);
+
+    long countByRecibidoEnGreaterThanEqual(Instant desde);
 }

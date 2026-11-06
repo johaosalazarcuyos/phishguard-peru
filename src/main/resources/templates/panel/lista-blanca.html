@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Lista blanca')}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <h1>Lista blanca de dominios oficiales</h1>
+    <p class="sub">El bot considera oficiales solo estos dominios (y sus subdominios). Un cambio aquí se aplica al
+        análisis al instante y queda en la auditoría.</p>
+
+    <div class="aviso exito" th:if="${exito}" th:text="${exito}">ok</div>
+    <div class="aviso error" th:if="${error}" th:text="${error}">error</div>
+
+    <div class="dos">
+        <section class="tarjeta" th:if="${esAdmin}">
+            <h2>Registrar un dominio verificado</h2>
+            <form th:action="@{/panel/lista-blanca}" method="post">
+                <label for="entidad">Entidad</label>
+                <input id="entidad" name="entidad" list="entidades" required maxlength="80"
+                       th:value="${form.entidad()}" placeholder="BCP, SUNAT, Caja Arequipa…">
+                <datalist id="entidades"><option th:each="e : ${entidades}" th:value="${e}"></option></datalist>
+                <label for="dominio">Dominio</label>
+                <input id="dominio" name="dominio" required maxlength="253" th:value="${form.dominio()}"
+                       placeholder="viabcp.com">
+                <p class="ayuda">También se aceptan sus subdominios (www., zonasegura., etc.).</p>
+                <label for="palabrasClave">Palabras clave (opcional)</label>
+                <input id="palabrasClave" name="palabrasClave" maxlength="200" th:value="${form.palabrasClave()}"
+                       placeholder="cajaarequipa, arequipa">
+                <p class="ayuda">Cómo aparece el nombre en un enlace falso. Si es una entidad nueva y lo dejas vacío,
+                    se usa su nombre.</p>
+                <label for="fuente">¿Cómo lo verificaste?</label>
+                <textarea id="fuente" name="fuente" rows="2" required maxlength="500" th:text="${form.fuente()}"
+                          placeholder="Enlace desde la web oficial, registro de la SBS, llamada a la entidad…"></textarea>
+                <button type="submit" class="ancho">Registrar dominio</button>
+            </form>
+        </section>
+        <section class="tarjeta" th:unless="${esAdmin}">
+            <h2>Solo lectura</h2>
+            <p class="chico">Tu rol es auditor: puedes consultar la lista y su historial, pero solo un administrador
+                registra o retira dominios.</p>
+        </section>
+
+        <section class="tarjeta">
+            <h2>Probar un enlace</h2>
+            <form th:action="@{/panel/lista-blanca}" method="get">
+                <label for="probar">Enlace o dominio</label>
+                <input id="probar" name="probar" th:value="${probar}" maxlength="300"
+                       placeholder="https://sunat-pagos.com/regulariza">
+                <button type="submit" class="ancho secundario">Analizar</button>
+            </form>
+            <div th:if="${prueba}" class="aviso info">
+                <strong class="mono" th:text="${prueba.dominio() ?: prueba.enlace()}">dominio</strong><br>
+                <span th:switch="${prueba.clasificacion().name()}">
+                    <span th:case="'OFICIAL'" th:text="|✅ Oficial de ${prueba.entidad()}|">oficial</span>
+                    <span th:case="'SOSPECHOSO'" th:text="|⚠️ Sospechoso: ${prueba.senal().detalle()}|">sospechoso</span>
+                    <span th:case="*">❔ No verificable: no está en la lista y no tiene señales.</span>
+                </span>
+            </div>
+        </section>
+    </div>
+
+    <section class="tarjeta">
+        <form class="filtros" th:action="@{/panel/lista-blanca}" method="get">
+            <div>
+                <label for="q">Buscar</label>
+                <input id="q" name="q" th:value="${q}" maxlength="100" placeholder="Entidad o dominio">
+            </div>
+            <div>
+                <label for="estado">Mostrar</label>
+                <select id="estado" name="estado">
+                    <option value="ACTIVOS" th:selected="${estado.name() == 'ACTIVOS'}">Activos</option>
+                    <option value="RETIRADOS" th:selected="${estado.name() == 'RETIRADOS'}">Retirados</option>
+                    <option value="TODOS" th:selected="${estado.name() == 'TODOS'}">Todos</option>
+                </select>
+            </div>
+            <div><button type="submit">Buscar</button></div>
+        </form>
+
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                <tr><th>Entidad</th><th>Dominio</th><th>Estado</th><th>Registro</th><th>Fuente</th><th></th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="d : ${dominios}" th:classappend="${!d.activo} ? 'retirado'">
+                    <td th:text="${d.entidad}">Entidad</td>
+                    <td class="mono" th:text="${d.dominio}">dominio</td>
+                    <td>
+                        <span class="etiqueta activo" th:if="${d.activo}">Activo</span>
+                        <span class="etiqueta retirado" th:unless="${d.activo}">Retirado</span>
+                        <div class="chico" th:unless="${d.activo}"
+                             th:text="|${@formatos.fechaHora(d.retiradoEn)} por ${d.retiradoPor}: ${d.motivoRetiro}|">motivo</div>
+                    </td>
+                    <td class="chico" th:text="|${@formatos.fechaHora(d.registradoEn)} · ${d.registradoPor}|">registro</td>
+                    <td class="chico" th:text="${d.fuente}">fuente</td>
+                    <td>
+                        <details class="retirar" th:if="${esAdmin and d.activo}">
+                            <summary>Retirar</summary>
+                            <form th:action="@{/panel/lista-blanca/{id}/retirar(id=${d.id})}" method="post">
+                                <input name="motivo" required minlength="10" maxlength="500"
+                                       placeholder="Motivo (p. ej., la entidad dejó de usarlo)">
+                                <button type="submit" class="peligro">Confirmar retiro</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(dominios)}">
+                    <td colspan="6" class="vacio">No hay dominios con ese filtro.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="chico">Retirar no borra: el dominio deja de contar como oficial y su historia se conserva.
+            <a th:href="@{/panel/auditoria(categoria='LISTA_BLANCA')}">Ver cambios en la auditoría →</a></p>
+    </section>
+</main>
+</body>
+</html>

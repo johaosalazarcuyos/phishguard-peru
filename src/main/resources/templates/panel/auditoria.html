@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Auditoría')}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <h1>Auditoría</h1>
+    <p class="sub">Registro de solo inserción: accesos al panel, consultas del historial y cambios en la lista
+        blanca. Nadie puede editarlo ni borrarlo desde la aplicación.</p>
+
+    <section class="tarjeta">
+        <form class="filtros" th:action="@{/panel/auditoria}" method="get">
+            <div>
+                <label for="categoria">Categoría</label>
+                <select id="categoria" name="categoria">
+                    <option value="">Todas</option>
+                    <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat}"
+                            th:selected="${cat == categoria}">cat</option>
+                </select>
+            </div>
+            <div><button type="submit">Filtrar</button></div>
+        </form>
+
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                <tr><th>Fecha</th><th>Usuario</th><th>Categoría</th><th>Acción</th><th>Objetivo</th><th>Detalle</th>
+                    <th>IP</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="e : ${eventos.content}">
+                    <td class="chico" th:text="${@formatos.fechaHoraSegundos(e.fecha)}">fecha</td>
+                    <td th:text="${e.usuario}">usuario</td>
+                    <td><span class="etiqueta" th:text="${e.categoria}">cat</span></td>
+                    <td class="mono chico" th:text="${e.accion}">accion</td>
+                    <td class="mono chico" th:text="${e.objetivo ?: '—'}">objetivo</td>
+                    <td class="chico" th:text="${e.detalle}">detalle</td>
+                    <td class="mono chico" th:text="${e.ip ?: '—'}">ip</td>
+                </tr>
+                <tr th:if="${eventos.empty}"><td colspan="7" class="vacio">Sin eventos.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="paginacion" th:if="${eventos.totalPages > 1}">
+            <a th:if="${eventos.hasPrevious()}" class="boton secundario"
+               th:href="@{/panel/auditoria(categoria=${categoria},pagina=${eventos.number - 1})}">← Anterior</a>
+            <span class="chico" th:text="|Página ${eventos.number + 1} de ${eventos.totalPages}|">Página</span>
+            <a th:if="${eventos.hasNext()}" class="boton secundario"
+               th:href="@{/panel/auditoria(categoria=${categoria},pagina=${eventos.number + 1})}">Siguiente →</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Código de verificación')}"></head>
+<body>
+<main class="acceso">
+    <div class="tarjeta">
+        <h1>Código de verificación</h1>
+        <p class="sub">Abre tu aplicación autenticadora y escribe el código de 6 dígitos de <strong>PhishGuard
+            Peru</strong>.</p>
+        <div class="aviso error" th:if="${error}" th:text="${error}">Código incorrecto</div>
+        <form th:action="@{/panel/2fa}" method="post">
+            <label for="codigo">Código</label>
+            <input id="codigo" name="codigo" class="codigo" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"
+                   autocomplete="one-time-code" required autofocus>
+            <button type="submit" class="ancho">Verificar</button>
+        </form>
+        <form th:action="@{/panel/salir}" method="post">
+            <button type="submit" class="enlace">Cancelar y volver al inicio</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

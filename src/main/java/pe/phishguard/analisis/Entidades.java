@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
 
 /**
  * Catálogo de entidades que los estafadores suelen suplantar en el Perú y sus dominios oficiales (HU-09).
- * Es revisable: agregar una entidad aquí la incluye en la validación de enlaces y en la detección de suplantación.
+ * Desde E07 el catálogo vigente es la lista blanca de la base de datos (tabla dominio_oficial), que el
+ * administrador gestiona en el panel; {@link #PREDETERMINADO} es el catálogo inicial y el de las pruebas.
  */
 public final class Entidades {
 
@@ -28,7 +29,7 @@ public final class Entidades {
         }
     }
 
-    public static final List<Entidad> CATALOGO = List.of(
+    public static final List<Entidad> PREDETERMINADO = List.of(
             new Entidad("SUNAT", List.of("sunat.gob.pe", "gob.pe"), List.of("sunat")),
             new Entidad("RENIEC", List.of("reniec.gob.pe", "gob.pe"), List.of("reniec")),
             new Entidad("BCP", List.of("viabcp.com"), List.of("viabcp", "bcp")),
@@ -41,7 +42,10 @@ public final class Entidades {
             new Entidad("Serpost", List.of("serpost.com.pe"), List.of("serpost")));
 
     /** Cualquier dirección del Estado peruano termina en gob.pe. */
-    private static final Entidad ESTADO = new Entidad("el Estado peruano", List.of("gob.pe"), List.of());
+    public static final Entidad ESTADO = new Entidad("el Estado peruano", List.of("gob.pe"), List.of());
+
+    /** Catálogo en uso. Se reemplaza completo (nunca se modifica en el lugar), así que se puede leer sin bloqueos. */
+    private static volatile List<Entidad> catalogo = PREDETERMINADO;
 
     private static final Pattern TILDES = Pattern.compile("\\p{M}+");
     private static final Set<String> NO_ES_MARCA = Set.of("www", "com", "pe", "net", "org");
@@ -49,12 +53,31 @@ public final class Entidades {
     private Entidades() {
     }
 
+    public static List<Entidad> catalogo() {
+        return catalogo;
+    }
+
+    /** E07: aplica la lista blanca vigente. Lo llama ListaBlancaService al arrancar y tras cada cambio. */
+    public static void usar(List<Entidad> nuevo) {
+        catalogo = List.copyOf(nuevo);
+    }
+
     /** Entidad dueña del dominio; la más específica si hay varias ("sunat.gob.pe" antes que "gob.pe"). */
     public static Optional<Entidad> oficialDe(String host) {
-        return CATALOGO.stream()
-                .filter(e -> perteneceA(host, e.dominioPrincipal()))
-                .findFirst()
-                .or(() -> perteneceA(host, "gob.pe") ? Optional.of(ESTADO) : Optional.empty());
+        Entidad mejor = null;
+        int largo = 0;
+        for (Entidad e : catalogo) {
+            for (String d : e.dominios()) {
+                if (!d.equals("gob.pe") && d.length() > largo && perteneceA(host, d)) {
+                    mejor = e;
+                    largo = d.length();
+                }
+            }
+        }
+        if (mejor != null) {
+            return Optional.of(mejor);
+        }
+        return perteneceA(host, "gob.pe") ? Optional.of(ESTADO) : Optional.empty();
     }
 
     /**
@@ -65,14 +88,15 @@ public final class Entidades {
         String limpio = sinLeet(host);
         String compacto = limpio.replace(".", "").replace("-", "");
         List<String> partes = List.of(limpio.split("[.-]"));
-        for (Entidad e : CATALOGO) {
+        List<Entidad> actual = catalogo;
+        for (Entidad e : actual) {
             for (String clave : e.palabrasClave()) {
                 if (contieneMarca(compacto, partes, clave)) {
                     return Optional.of(new Coincidencia(e, false));
                 }
             }
         }
-        for (Entidad e : CATALOGO) {
+        for (Entidad e : actual) {
             for (String clave : e.palabrasClave()) {
                 if (clave.length() >= 5 && partes.stream()
                         .anyMatch(p -> !NO_ES_MARCA.contains(p) && p.length() >= 4 && distancia(p, clave) == 1)) {
@@ -90,7 +114,7 @@ public final class Entidades {
     public static List<Entidad> mencionadasEn(String texto) {
         String t = " " + normalizar(texto).replaceAll("[^a-z0-9]+", " ") + " ";
         String compacto = t.replace(" ", "");
-        return CATALOGO.stream()
+        return catalogo.stream()
                 .filter(e -> e.palabrasClave().stream().anyMatch(clave -> clave.length() >= 7
                         ? compacto.contains(clave)
                         : t.contains(" " + clave + " ")))
@@ -101,7 +125,7 @@ public final class Entidades {
         return host.equals(dominio) || host.endsWith("." + dominio);
     }
 
-    static String normalizar(String texto) {
+    public static String normalizar(String texto) {
         if (texto == null) {
             return "";
         }
