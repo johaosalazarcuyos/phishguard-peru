@@ -162,7 +162,7 @@ docker compose up -d
 ./mvnw spring-boot:run
 ```
 
-`docker compose up -d` levanta PostgreSQL 17 en `localhost:5432` (base, usuario y clave `phishguard`). Requiere
+`docker compose up -d` levanta PostgreSQL 17 en `localhost:5433` (base, usuario y clave `phishguard`). Requiere
 Docker Desktop con WSL2. Flyway crea las tablas al arrancar a partir de `src/main/resources/db/migration`;
 Hibernate solo verifica que coincidan (`ddl-auto=validate`). Un cambio de esquema va en una migración nueva
 (`V2__descripcion.sql`), nunca editando una ya aplicada.
@@ -224,7 +224,7 @@ Desde un número verificado, escribe al número de prueba:
 - "hola" → mensaje de bienvenida.
 - Una captura de comprobante → `✅ Recibimos tu comprobante (código PG-000001)…`
 
-Registros: conéctate a PostgreSQL (`localhost:5432`, base `phishguard`) desde IntelliJ (*Database*) o DBeaver.
+Registros: conéctate a PostgreSQL (`localhost:5433`, base `phishguard`) desde IntelliJ (*Database*) o DBeaver.
 Estado del servicio: <http://localhost:8080/actuator/health>.
 Imágenes: `storage/comprobantes/AAAA/MM/`.
 
