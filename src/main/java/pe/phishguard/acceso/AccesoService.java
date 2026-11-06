@@ -77,7 +77,7 @@ public class AccesoService implements UserDetailsService {
     public ResultadoCodigo verificarCodigo(String usuario, String codigo) {
         Administrador admin = repository.findByUsuario(usuario).orElseThrow();
         Instant ahora = Instant.now(clock);
-        if (admin.bloqueado(ahora)) {
+        if (admin.bloqueado(ahora) || !admin.isActivo() || admin.isDebeCambiarPassword()) {
             return ResultadoCodigo.BLOQUEADO;
         }
         OptionalLong paso = Totp.verificar(admin.getTotpSecreto(), codigo, ahora, admin.getTotpUltimoPaso());
@@ -98,7 +98,7 @@ public class AccesoService implements UserDetailsService {
     public ResultadoCodigo activarSegundoFactor(String usuario, String secreto, String codigo) {
         Administrador admin = repository.findByUsuario(usuario).orElseThrow();
         Instant ahora = Instant.now(clock);
-        if (admin.bloqueado(ahora)) {
+        if (admin.bloqueado(ahora) || !admin.isActivo() || admin.isDebeCambiarPassword()) {
             return ResultadoCodigo.BLOQUEADO;
         }
         OptionalLong paso = Totp.verificar(secreto, codigo, ahora, null);
@@ -137,10 +137,39 @@ public class AccesoService implements UserDetailsService {
                 rol, Instant.now(clock)));
     }
 
+    /** HU-17: contraseña nueva por recuperación. Cierra las sesiones que estuvieran abiertas. */
     @Transactional
     public void cambiarPassword(Administrador admin, String nueva) {
         Administrador gestionado = repository.findById(admin.getId()).orElseThrow();
         gestionado.cambiarPassword(passwordEncoder.encode(nueva));
+        gestionado.cerrarSesiones(Instant.now(clock));
+    }
+
+    /**
+     * HU-18: primer ingreso con la contraseña temporal que generó otro administrador.
+     *
+     * @return los requisitos incumplidos; vacío si se cambió
+     */
+    @Transactional
+    public List<String> reemplazarPasswordTemporal(String usuario, String nueva, String confirmacion) {
+        Administrador admin = repository.findByUsuario(usuario).orElseThrow();
+        if (!admin.isDebeCambiarPassword()) {
+            return List.of();
+        }
+        if (nueva == null || !nueva.equals(confirmacion)) {
+            return List.of("Las contraseñas no coinciden.");
+        }
+        List<String> errores = PoliticaContrasena.incumplidos(nueva, admin.getUsuario());
+        if (!errores.isEmpty()) {
+            return errores;
+        }
+        if (passwordEncoder.matches(nueva, admin.getPasswordHash())) {
+            return List.of("Debe ser distinta de la contraseña temporal.");
+        }
+        admin.cambiarPassword(passwordEncoder.encode(nueva));
+        auditoria.registrarComo(usuario, CategoriaAuditoria.ACCESO, "CONTRASENA_TEMPORAL_CAMBIADA", usuario,
+                "Reemplazó la contraseña temporal por una propia");
+        return List.of();
     }
 
     private boolean sumarFallo(Administrador admin) {

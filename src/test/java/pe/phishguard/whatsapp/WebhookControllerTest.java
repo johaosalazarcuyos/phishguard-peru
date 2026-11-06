@@ -67,6 +67,9 @@ class WebhookControllerTest {
     AuditoriaService auditoriaService;
 
     @MockitoBean
+    pe.phishguard.acceso.AdministradorRepository administradorRepository;
+
+    @MockitoBean
     private MessageProcessor messageProcessor;
 
     @Test

@@ -139,6 +139,13 @@ Panel web en `/panel` (en Render: `https://phishguard-peru.onrender.com/panel`).
   una sola sesión por usuario; id de sesión nuevo al autenticarse; cookie `HttpOnly`, `Secure` y `SameSite=Strict`;
   CSRF en todos los formularios; cabeceras CSP, `X-Frame-Options` y `Referrer-Policy`. Roles: **Administrador**
   (todo) y **Auditor** (solo lectura). El webhook no usa sesión ni CSRF: lo protege su firma HMAC.
+- **HU-18 · Usuarios:** sección «Usuarios», solo para administradores. Cada integrante tiene su propia cuenta:
+  el administrador la crea con un rol y el sistema genera una **contraseña temporal** que se muestra una sola vez.
+  En su primer ingreso la persona elige su contraseña y activa su propio 2FA. También se puede cambiar el rol,
+  desactivar o reactivar (sin borrar), desbloquear y **restablecer el acceso** (temporal nueva y 2FA desde cero,
+  p. ej., si perdió el celular). Desactivar, cambiar el rol, restablecer o recuperar la contraseña **cierra al
+  instante** las sesiones abiertas de esa persona. Nadie puede modificarse a sí mismo y siempre queda al menos un
+  administrador activo. Todo queda en la auditoría (categoría `USUARIOS`).
 
 ### E06 — Historial y trazabilidad (HU-19 a HU-21)
 

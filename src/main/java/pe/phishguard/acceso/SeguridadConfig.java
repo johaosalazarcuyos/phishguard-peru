@@ -13,12 +13,15 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import pe.phishguard.auditoria.AuditoriaService;
 import pe.phishguard.auditoria.CategoriaAuditoria;
+
+import java.time.Instant;
 
 /**
  * E05 · HU-15 a HU-18. El webhook de WhatsApp sigue protegido por su firma HMAC (no usa sesión ni CSRF);
@@ -52,6 +55,7 @@ public class SeguridadConfig {
 
     @Bean
     SecurityFilterChain seguridad(HttpSecurity http, AccesoService acceso, AuditoriaService auditoria,
+                                  AdministradorRepository administradores,
                                   SecurityContextRepository contextRepository) throws Exception {
         http
                 .securityContext(c -> c.securityContextRepository(contextRepository))
@@ -65,6 +69,8 @@ public class SeguridadConfig {
                         .requestMatchers("/panel/2fa", "/panel/2fa/**").hasAuthority(AccesoService.PENDIENTE_2FA)
                         // HU-18: el auditor puede mirar todo, pero solo el administrador modifica la lista blanca
                         .requestMatchers(HttpMethod.POST, "/panel/lista-blanca/**").hasRole(Rol.ADMIN.name())
+                        // HU-18: solo el administrador gestiona usuarios (el auditor ni siquiera los ve)
+                        .requestMatchers("/panel/usuarios", "/panel/usuarios/**").hasRole(Rol.ADMIN.name())
                         .requestMatchers("/panel/**").hasAnyRole(Rol.ADMIN.name(), Rol.AUDITOR.name())
                         .anyRequest().denyAll())
                 .csrf(c -> c.ignoringRequestMatchers("/webhook/**"))
@@ -73,7 +79,10 @@ public class SeguridadConfig {
                         .loginProcessingUrl("/panel/login")
                         .usernameParameter("usuario")
                         .passwordParameter("password")
-                        .successHandler((req, res, auth) -> res.sendRedirect(req.getContextPath() + "/panel/2fa"))
+                        .successHandler((req, res, auth) -> {
+                            req.getSession().setAttribute(CuentaVigenteFilter.INICIO_SESION, Instant.now());
+                            res.sendRedirect(req.getContextPath() + "/panel/2fa");
+                        })
                         .failureHandler((req, res, ex) -> {
                             String usuario = req.getParameter("usuario");
                             if (ex instanceof LockedException || ex instanceof DisabledException) {
@@ -94,6 +103,7 @@ public class SeguridadConfig {
                         .sessionFixation(f -> f.changeSessionId())
                         .maximumSessions(1)
                         .expiredUrl("/panel/login?expiro"))
+                .addFilterBefore(new CuentaVigenteFilter(administradores), AuthorizationFilter.class)
                 .exceptionHandling(e -> e.accessDeniedHandler((req, res, ex) -> {
                     if (pendienteDeCodigo(req.getUserPrincipal() instanceof Authentication a ? a : null)) {
                         res.sendRedirect(req.getContextPath() + "/panel/2fa");

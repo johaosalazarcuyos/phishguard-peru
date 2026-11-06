@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Usuarios')}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <h1>Usuarios del panel</h1>
+    <p class="sub">Cada integrante entra con su propio usuario, su contraseña y su segundo factor. Así la
+        auditoría muestra quién hizo cada cosa.</p>
+
+    <div class="aviso exito" th:if="${exito}" th:text="${exito}">ok</div>
+    <div class="aviso error" th:if="${error}" th:text="${error}">error</div>
+
+    <section class="tarjeta" th:if="${temporal}">
+        <h2>Contraseña temporal de <span th:text="${temporal.usuario()}">usuario</span></h2>
+        <p>Pásasela a <strong th:text="${temporal.nombre()}">nombre</strong> por un medio privado. <strong>Solo se
+            muestra esta vez.</strong></p>
+        <div class="temporal" th:text="${temporal.passwordTemporal()}">Xy7…</div>
+        <p class="chico">Al entrar en <span class="mono">/panel</span> con ella, el sistema le pedirá elegir su propia
+            contraseña y luego escanear su código QR con Google o Microsoft Authenticator.</p>
+    </section>
+
+    <section class="tarjeta">
+        <h2>Agregar un usuario</h2>
+        <form th:action="@{/panel/usuarios}" method="post">
+            <div class="dos">
+                <div>
+                    <label for="usuario">Usuario</label>
+                    <input id="usuario" name="usuario" required minlength="3" maxlength="40"
+                           pattern="[A-Za-z0-9._-]{3,40}" th:value="${form.usuario()}" placeholder="jperez">
+                    <p class="ayuda">De 3 a 40 letras, números, punto o guion.</p>
+                </div>
+                <div>
+                    <label for="nombre">Nombre</label>
+                    <input id="nombre" name="nombre" required minlength="3" maxlength="120"
+                           th:value="${form.nombre()}" placeholder="Juan Pérez">
+                </div>
+                <div>
+                    <label for="telefono">WhatsApp (opcional)</label>
+                    <input id="telefono" name="telefono" maxlength="20" inputmode="tel"
+                           th:value="${form.telefono()}" placeholder="987654321">
+                    <p class="ayuda">Para que pueda recuperar su contraseña por sí mismo.</p>
+                </div>
+                <div>
+                    <label for="rol">Rol</label>
+                    <select id="rol" name="rol">
+                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r.etiqueta()}"
+                                th:selected="${r == form.rol()}">Rol</option>
+                    </select>
+                    <p class="ayuda">El auditor solo consulta. El administrador también cambia la lista blanca y
+                        gestiona usuarios.</p>
+                </div>
+            </div>
+            <button type="submit">Crear usuario</button>
+        </form>
+    </section>
+
+    <section class="tarjeta">
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                <tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Último acceso</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${usuarios}" th:classappend="${!u.activo} ? 'retirado'"
+                    th:with="propio=${u.usuario == usuarioActual}, bloqueado=${u.bloqueado(ahora)}">
+                    <td>
+                        <strong class="mono" th:text="${u.usuario}">usuario</strong>
+                        <span class="chico" th:if="${propio}">(tú)</span>
+                        <div class="chico" th:text="${u.nombre}">nombre</div>
+                    </td>
+                    <td th:text="${u.rol.etiqueta()}">rol</td>
+                    <td>
+                        <span class="etiqueta activo" th:if="${u.activo and !bloqueado}">Activo</span>
+                        <span class="etiqueta retirado" th:unless="${u.activo}">Desactivado</span>
+                        <span class="etiqueta retirado" th:if="${u.activo and bloqueado}">Bloqueado</span>
+                        <div class="chico" th:if="${u.debeCambiarPassword}">
+                            <span class="etiqueta pendiente">Aún no entra</span></div>
+                        <div class="chico" th:if="${!u.debeCambiarPassword and !u.tieneTotp()}">Falta activar 2FA</div>
+                    </td>
+                    <td class="chico" th:text="${u.ultimoAcceso == null} ? 'Nunca' : ${@formatos.fechaHora(u.ultimoAcceso)}">
+                        fecha</td>
+                    <td>
+                        <div class="acciones-usuario" th:unless="${propio}">
+                            <form th:action="@{/panel/usuarios/{id}/rol(id=${u.id})}" method="post" th:if="${u.activo}">
+                                <select name="rol" th:attr="aria-label='Rol de ' + ${u.usuario}">
+                                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r.etiqueta()}"
+                                            th:selected="${r == u.rol}">Rol</option>
+                                </select>
+                                <button type="submit" class="secundario">Cambiar rol</button>
+                            </form>
+                            <form th:action="@{/panel/usuarios/{id}/desbloquear(id=${u.id})}" method="post"
+                                  th:if="${bloqueado}">
+                                <button type="submit" class="secundario">Desbloquear</button>
+                            </form>
+                            <form th:action="@{/panel/usuarios/{id}/restablecer(id=${u.id})}" method="post"
+                                  th:if="${u.activo}">
+                                <button type="submit" class="secundario"
+                                        title="Contraseña temporal nueva y 2FA desde cero (p. ej., perdió el celular)">
+                                    Restablecer acceso</button>
+                            </form>
+                            <form th:action="@{/panel/usuarios/{id}/desactivar(id=${u.id})}" method="post"
+                                  th:if="${u.activo}">
+                                <button type="submit" class="peligro">Desactivar</button>
+                            </form>
+                            <form th:action="@{/panel/usuarios/{id}/reactivar(id=${u.id})}" method="post"
+                                  th:unless="${u.activo}">
+                                <button type="submit">Reactivar</button>
+                            </form>
+                        </div>
+                        <span class="chico" th:if="${propio}">Para tu contraseña usa «¿Olvidaste tu contraseña?»</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="chico">Desactivar no borra: la persona ya no puede entrar, su sesión abierta se cierra al instante y
+            todo lo que hizo sigue en la auditoría.
+            <a th:href="@{/panel/auditoria(categoria='USUARIOS')}">Ver cambios de usuarios →</a></p>
+    </section>
+</main>
+</body>
+</html>

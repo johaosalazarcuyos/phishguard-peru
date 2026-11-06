@@ -182,3 +182,15 @@ ul.lista li { margin-bottom: 6px; }
 details.retirar summary { cursor: pointer; color: var(--alto); font-size: .88rem; }
 details.retirar form { margin-top: 8px; display: grid; gap: 6px; min-width: 240px; }
 .vacio { text-align: center; color: var(--suave); padding: 24px; }
+
+/* --- Usuarios (HU-18) --- */
+.temporal {
+    font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: .08em;
+    background: var(--superficie); border: 1px dashed var(--borde); border-radius: 8px; padding: 8px 12px;
+    display: inline-block; margin: 6px 0; user-select: all;
+}
+.acciones-usuario { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.acciones-usuario form { margin: 0; display: flex; gap: 6px; align-items: center; }
+.acciones-usuario select { width: auto; padding: 5px 8px; }
+.acciones-usuario button { padding: 5px 10px; font-size: .85rem; }
+.etiqueta.pendiente { background: var(--medio-fondo); color: var(--medio); }

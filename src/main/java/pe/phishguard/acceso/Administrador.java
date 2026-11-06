@@ -57,6 +57,13 @@ public class Administrador {
 
     private Instant ultimoAcceso;
 
+    /** La contraseña actual es temporal (la generó otro administrador): hay que cambiarla al entrar. */
+    @Column(nullable = false)
+    private boolean debeCambiarPassword;
+
+    /** Las sesiones iniciadas antes de este instante ya no valen (desactivación, cambio de rol o de contraseña). */
+    private Instant sesionesValidasDesde;
+
     protected Administrador() {
     }
 
@@ -96,6 +103,46 @@ public class Administrador {
         this.passwordHash = nuevoHash;
         this.intentosFallidos = 0;
         this.bloqueadoHasta = null;
+        this.debeCambiarPassword = false;
+    }
+
+    /** Alta o restablecimiento por otro administrador: contraseña temporal y un 2FA nuevo. */
+    void asignarPasswordTemporal(String hashTemporal, Instant ahora) {
+        this.passwordHash = hashTemporal;
+        this.debeCambiarPassword = true;
+        this.totpSecreto = null;
+        this.totpUltimoPaso = null;
+        this.intentosFallidos = 0;
+        this.bloqueadoHasta = null;
+        this.sesionesValidasDesde = ahora;
+    }
+
+    void desactivar(Instant ahora) {
+        this.activo = false;
+        this.sesionesValidasDesde = ahora;
+    }
+
+    void reactivar() {
+        this.activo = true;
+    }
+
+    void desbloquear() {
+        this.intentosFallidos = 0;
+        this.bloqueadoHasta = null;
+    }
+
+    void cambiarRol(Rol nuevo, Instant ahora) {
+        this.rol = nuevo;
+        this.sesionesValidasDesde = ahora;
+    }
+
+    void cerrarSesiones(Instant ahora) {
+        this.sesionesValidasDesde = ahora;
+    }
+
+    /** ¿Una sesión iniciada en {@code inicio} sigue valiendo? */
+    public boolean sesionVigente(Instant inicio) {
+        return activo && (sesionesValidasDesde == null || (inicio != null && !inicio.isBefore(sesionesValidasDesde)));
     }
 
     void activarTotp(String secreto, long paso) {
@@ -124,4 +171,6 @@ public class Administrador {
     public Instant getBloqueadoHasta() { return bloqueadoHasta; }
     public Instant getCreadoEn() { return creadoEn; }
     public Instant getUltimoAcceso() { return ultimoAcceso; }
+    public boolean isDebeCambiarPassword() { return debeCambiarPassword; }
+    public Instant getSesionesValidasDesde() { return sesionesValidasDesde; }
 }

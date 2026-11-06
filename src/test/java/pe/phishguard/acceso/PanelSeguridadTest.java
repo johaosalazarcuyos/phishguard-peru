@@ -272,7 +272,131 @@ class PanelSeguridadTest {
                 .andExpect(header().string("Referrer-Policy", "no-referrer"));
     }
 
+    // --- HU-18: gestión de usuarios ---
+
+    @Test
+    void elAuditorNoVeNiGestionaUsuarios() throws Exception {
+        MockHttpSession auditor = sesionCompleta(crear(Rol.AUDITOR));
+        mvc.perform(get("/panel").session(auditor)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("/panel/usuarios"))));
+        mvc.perform(get("/panel/usuarios").session(auditor)).andExpect(status().isForbidden());
+        mvc.perform(post("/panel/usuarios").with(csrf()).session(auditor).param("usuario", "intruso")
+                .param("nombre", "Intruso").param("rol", "ADMIN")).andExpect(status().isForbidden());
+        assertThat(administradores.findByUsuario("intruso")).isEmpty();
+    }
+
+    @Test
+    void elNuevoUsuarioCambiaLaContrasenaTemporalYActivaSuPropio2fa() throws Exception {
+        MockHttpSession admin = sesionCompleta(crear(Rol.ADMIN));
+        String nuevo = "n" + UUID.randomUUID().toString().substring(0, 8);
+        String temporal = crearDesdeElPanel(admin, nuevo, Rol.AUDITOR);
+
+        MockHttpSession sesion = login(nuevo, temporal);
+        // Antes de nada debe reemplazar la contraseña temporal: ni el panel ni el 2FA están disponibles
+        mvc.perform(get("/panel/2fa").session(sesion)).andExpect(redirectedUrl("/panel/2fa/contrasena"));
+        mvc.perform(get("/panel/2fa/activar").session(sesion)).andExpect(redirectedUrl("/panel/2fa"));
+        mvc.perform(get("/panel").session(sesion)).andExpect(redirectedUrl("/panel/2fa"));
+        mvc.perform(post("/panel/2fa/contrasena").with(csrf()).session(sesion)
+                        .param("password", temporal).param("confirmacion", temporal))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("distinta de la contraseña temporal")));
+        String propia = "Clave-Propia-2026";
+        mvc.perform(post("/panel/2fa/contrasena").with(csrf()).session(sesion)
+                .param("password", propia).param("confirmacion", propia)).andExpect(redirectedUrl("/panel/2fa"));
+        mvc.perform(get("/panel/2fa").session(sesion)).andExpect(redirectedUrl("/panel/2fa/activar"));
+        activar(sesion);
+        mvc.perform(get("/panel/historial").session(sesion)).andExpect(status().isOk());
+
+        // La temporal ya no sirve; la propia sí
+        mvc.perform(post("/panel/login").with(csrf()).param("usuario", nuevo).param("password", temporal))
+                .andExpect(redirectedUrl("/panel/login?error"));
+        mvc.perform(get("/panel/auditoria").param("categoria", "USUARIOS").session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("USUARIO_CREADO")));
+    }
+
+    @Test
+    void desactivarCierraLaSesionAbiertaAlInstanteYReactivarDevuelveElAcceso() throws Exception {
+        MockHttpSession admin = sesionCompleta(crear(Rol.ADMIN));
+        String usuario = crear(Rol.AUDITOR);
+        MockHttpSession otro = sesionCompleta(usuario);
+        Long id = administradores.findByUsuario(usuario).orElseThrow().getId();
+
+        mvc.perform(post("/panel/usuarios/" + id + "/desactivar").with(csrf()).session(admin))
+                .andExpect(redirectedUrl("/panel/usuarios"));
+        mvc.perform(get("/panel/historial").session(otro)).andExpect(redirectedUrl("/panel/login?cerrada"));
+        mvc.perform(post("/panel/login").with(csrf()).param("usuario", usuario).param("password", CLAVE))
+                .andExpect(redirectedUrl("/panel/login?error"));
+
+        mvc.perform(post("/panel/usuarios/" + id + "/reactivar").with(csrf()).session(admin))
+                .andExpect(redirectedUrl("/panel/usuarios"));
+        login(usuario, CLAVE);
+    }
+
+    @Test
+    void cambiarElRolCierraLaSesionParaQueEntreConLosPermisosNuevos() throws Exception {
+        MockHttpSession admin = sesionCompleta(crear(Rol.ADMIN));
+        String usuario = crear(Rol.AUDITOR);
+        MockHttpSession otro = sesionCompleta(usuario);
+        Long id = administradores.findByUsuario(usuario).orElseThrow().getId();
+
+        mvc.perform(post("/panel/usuarios/" + id + "/rol").with(csrf()).session(admin).param("rol", "ADMIN"))
+                .andExpect(redirectedUrl("/panel/usuarios"));
+        assertThat(administradores.findByUsuario(usuario).orElseThrow().getRol()).isEqualTo(Rol.ADMIN);
+        mvc.perform(get("/panel").session(otro)).andExpect(redirectedUrl("/panel/login?cerrada"));
+    }
+
+    @Test
+    void restablecerElAccesoDaOtraTemporalYReiniciaEl2fa() throws Exception {
+        MockHttpSession admin = sesionCompleta(crear(Rol.ADMIN));
+        String usuario = crear(Rol.AUDITOR);
+        MockHttpSession otro = sesionCompleta(usuario);
+        Long id = administradores.findByUsuario(usuario).orElseThrow().getId();
+
+        String temporal = ((UsuariosService.AccesoTemporal) mvc.perform(
+                        post("/panel/usuarios/" + id + "/restablecer").with(csrf()).session(admin))
+                .andExpect(redirectedUrl("/panel/usuarios")).andReturn().getFlashMap().get("temporal"))
+                .passwordTemporal();
+
+        mvc.perform(get("/panel").session(otro)).andExpect(redirectedUrl("/panel/login?cerrada"));
+        mvc.perform(post("/panel/login").with(csrf()).param("usuario", usuario).param("password", CLAVE))
+                .andExpect(redirectedUrl("/panel/login?error"));
+        assertThat(administradores.findByUsuario(usuario).orElseThrow().tieneTotp()).isFalse();
+        MockHttpSession nueva = login(usuario, temporal);
+        mvc.perform(get("/panel/2fa").session(nueva)).andExpect(redirectedUrl("/panel/2fa/contrasena"));
+    }
+
+    @Test
+    void nadieSeDesactivaNiSeRestableceASiMismo() throws Exception {
+        String usuario = crear(Rol.ADMIN);
+        MockHttpSession admin = sesionCompleta(usuario);
+        Long id = administradores.findByUsuario(usuario).orElseThrow().getId();
+        for (String accion : new String[]{"desactivar", "restablecer"}) {
+            assertThat(mvc.perform(post("/panel/usuarios/" + id + "/" + accion).with(csrf()).session(admin))
+                    .andExpect(redirectedUrl("/panel/usuarios")).andReturn().getFlashMap().get("error"))
+                    .asString().startsWith("No puedes");
+        }
+        assertThat(administradores.findByUsuario(usuario).orElseThrow().isActivo()).isTrue();
+        mvc.perform(get("/panel").session(admin)).andExpect(status().isOk());
+    }
+
     // --- Ayudas ---
+
+    /** Crea un usuario desde el formulario del panel y devuelve la contraseña temporal que se muestra. */
+    private String crearDesdeElPanel(MockHttpSession admin, String usuario, Rol rol) throws Exception {
+        var flash = mvc.perform(post("/panel/usuarios").with(csrf()).session(admin).param("usuario", usuario)
+                        .param("nombre", "Integrante del grupo").param("telefono", "987 654 321").param("rol", rol.name()))
+                .andExpect(redirectedUrl("/panel/usuarios")).andReturn().getFlashMap();
+        var temporal = (UsuariosService.AccesoTemporal) flash.get("temporal");
+        assertThat(temporal).as("error: %s", flash.get("error")).isNotNull();
+        assertThat(administradores.findByUsuario(usuario).orElseThrow().getTelefono()).isEqualTo("51987654321");
+        // Se muestra en la página una sola vez
+        mvc.perform(get("/panel/usuarios").session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(temporal.passwordTemporal())));
+        mvc.perform(get("/panel/usuarios").session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString(temporal.passwordTemporal()))));
+        return temporal.passwordTemporal();
+    }
 
     private String crear(Rol rol) {
         String usuario = "u" + UUID.randomUUID().toString().substring(0, 8);

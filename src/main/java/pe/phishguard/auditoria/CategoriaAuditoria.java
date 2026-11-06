@@ -6,5 +6,7 @@ public enum CategoriaAuditoria {
     /** Consulta del detalle de una revisión (E06, HU-21). */
     HISTORIAL,
     /** Altas y retiros de dominios oficiales (E07, HU-25). */
-    LISTA_BLANCA
+    LISTA_BLANCA,
+    /** Altas, roles, desactivaciones y restablecimientos de usuarios del panel (HU-18). */
+    USUARIOS
 }

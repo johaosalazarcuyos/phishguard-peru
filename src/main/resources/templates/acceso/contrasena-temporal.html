@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Elige tu contraseña')}"></head>
+<body>
+<main class="acceso">
+    <div class="tarjeta">
+        <h1>Elige tu contraseña</h1>
+        <p class="sub">Entraste con una contraseña temporal. Reemplázala por una que solo tú conozcas; después
+            activarás tu segundo factor.</p>
+        <div class="aviso error" th:if="${errores}">
+            No se pudo cambiar:
+            <ul><li th:each="e : ${errores}" th:text="${e}">error</li></ul>
+        </div>
+        <form th:action="@{/panel/2fa/contrasena}" method="post">
+            <label for="password">Nueva contraseña</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" required
+                   minlength="12" maxlength="72">
+            <p class="ayuda">Al menos 12 caracteres, con letras y números, sin tu nombre de usuario.</p>
+            <label for="confirmacion">Repítela</label>
+            <input id="confirmacion" name="confirmacion" type="password" autocomplete="new-password" required
+                   minlength="12" maxlength="72">
+            <button type="submit" class="ancho">Guardar y continuar</button>
+        </form>
+        <form th:action="@{/panel/salir}" method="post">
+            <button type="submit" class="enlace">Cancelar</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

@@ -54,12 +54,18 @@ public class AccesoController {
     @GetMapping("/panel/2fa")
     String codigo(Authentication auth) {
         Administrador admin = accesoService.buscar(auth.getName()).orElseThrow();
+        if (admin.isDebeCambiarPassword()) {
+            return "redirect:/panel/2fa/contrasena";
+        }
         return admin.tieneTotp() ? "acceso/codigo" : "redirect:/panel/2fa/activar";
     }
 
     @PostMapping("/panel/2fa")
     String verificarCodigo(@RequestParam String codigo, Authentication auth, Model model,
                            HttpServletRequest request, HttpServletResponse response) {
+        if (debeCambiarPassword(auth)) {
+            return "redirect:/panel/2fa/contrasena";
+        }
         return resultado(accesoService.verificarCodigo(auth.getName(), codigo), auth, model, "acceso/codigo",
                 request, response);
     }
@@ -67,7 +73,7 @@ public class AccesoController {
     @GetMapping("/panel/2fa/activar")
     String activar(Authentication auth, HttpSession session, Model model) {
         Administrador admin = accesoService.buscar(auth.getName()).orElseThrow();
-        if (admin.tieneTotp()) {
+        if (admin.tieneTotp() || admin.isDebeCambiarPassword()) {
             return "redirect:/panel/2fa";
         }
         String secreto = (String) session.getAttribute(SECRETO_PENDIENTE);
@@ -84,7 +90,7 @@ public class AccesoController {
     String confirmarActivacion(@RequestParam String codigo, Authentication auth, HttpSession session, Model model,
                                HttpServletRequest request, HttpServletResponse response) {
         String secreto = (String) session.getAttribute(SECRETO_PENDIENTE);
-        if (secreto == null) {
+        if (secreto == null || debeCambiarPassword(auth)) {
             return "redirect:/panel/2fa/activar";
         }
         var resultado = accesoService.activarSegundoFactor(auth.getName(), secreto, codigo);
@@ -96,6 +102,28 @@ public class AccesoController {
             session.removeAttribute(SECRETO_PENDIENTE);
         }
         return resultado(resultado, auth, model, "acceso/activar", request, response);
+    }
+
+    // --- HU-18: primer ingreso con contraseña temporal (antes de activar el 2FA) ---
+
+    @GetMapping("/panel/2fa/contrasena")
+    String contrasenaTemporal(Authentication auth) {
+        return debeCambiarPassword(auth) ? "acceso/contrasena-temporal" : "redirect:/panel/2fa";
+    }
+
+    @PostMapping("/panel/2fa/contrasena")
+    String reemplazarContrasenaTemporal(@RequestParam String password, @RequestParam String confirmacion,
+                                        Authentication auth, Model model) {
+        List<String> errores = accesoService.reemplazarPasswordTemporal(auth.getName(), password, confirmacion);
+        if (!errores.isEmpty()) {
+            model.addAttribute("errores", errores);
+            return "acceso/contrasena-temporal";
+        }
+        return "redirect:/panel/2fa";
+    }
+
+    private boolean debeCambiarPassword(Authentication auth) {
+        return accesoService.buscar(auth.getName()).map(Administrador::isDebeCambiarPassword).orElse(false);
     }
 
     private String resultado(AccesoService.ResultadoCodigo resultado, Authentication auth, Model model, String vista,

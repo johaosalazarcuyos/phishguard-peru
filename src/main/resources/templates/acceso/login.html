@@ -13,6 +13,8 @@
             15 minutos.</div>
         <div class="aviso info" th:if="${param.salio}">Cerraste sesión.</div>
         <div class="aviso info" th:if="${param.expiro}">Tu sesión se cerró porque se inició otra con tu usuario.</div>
+        <div class="aviso info" th:if="${param.cerrada}">Tu sesión se cerró porque cambió tu acceso (contraseña,
+            rol o estado de la cuenta). Vuelve a entrar.</div>
         <div class="aviso exito" th:if="${param.recuperado}">Contraseña actualizada. Inicia sesión con la nueva.</div>
 
         <form th:action="@{/panel/login}" method="post">
