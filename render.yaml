@@ -1,0 +1,33 @@
+# Blueprint de Render: render.com → New → Blueprint → elegir este repositorio.
+# Las variables con sync: false se piden al crear el servicio (los secretos nunca van en el repositorio).
+services:
+  - type: web
+    name: phishguard-peru
+    runtime: docker
+    plan: free
+    region: virginia
+    healthCheckPath: /actuator/health
+    envVars:
+      # PostgreSQL (Neon): jdbc:postgresql://<host>/<base>?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TEST_RECIPIENTS
+        sync: false
+      - key: OCRSPACE_API_KEY
+        sync: false
+      - key: OCR_PROVEEDOR
+        value: ocrspace
+      - key: WHATSAPP_GRAPH_VERSION
+        value: v26.0
