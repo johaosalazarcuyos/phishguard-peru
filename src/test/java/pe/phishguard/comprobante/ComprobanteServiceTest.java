@@ -50,7 +50,8 @@ class ComprobanteServiceTest {
         var props = new StorageProperties(tempDir.toString(), 1024);
         detector = mock(DetectorInconsistencias.class);
         when(detector.detectar(any())).thenReturn(List.of());
-        service = new ComprobanteService(repository, whatsAppClient, new ArchivoStorage(props), lecturaService, detector, props);
+        service = new ComprobanteService(repository, whatsAppClient, new ArchivoStorage(props), lecturaService, detector,
+                new DetectorEdicionImagen(), props);
     }
 
     @Test

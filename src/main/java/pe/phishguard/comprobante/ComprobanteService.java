@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Set;
@@ -32,16 +33,19 @@ public class ComprobanteService {
     private final ArchivoStorage storage;
     private final LecturaService lecturaService;
     private final DetectorInconsistencias detector;
+    private final DetectorEdicionImagen detectorEdicion;
     private final long maxBytes;
 
     public ComprobanteService(ComprobanteRepository repository, WhatsAppClient whatsAppClient,
                               ArchivoStorage storage, LecturaService lecturaService,
-                              DetectorInconsistencias detector, StorageProperties props) {
+                              DetectorInconsistencias detector, DetectorEdicionImagen detectorEdicion,
+                              StorageProperties props) {
         this.repository = repository;
         this.whatsAppClient = whatsAppClient;
         this.storage = storage;
         this.lecturaService = lecturaService;
         this.detector = detector;
+        this.detectorEdicion = detectorEdicion;
         this.maxBytes = props.maxImageBytes();
     }
 
@@ -89,7 +93,9 @@ public class ComprobanteService {
         }
         lecturaService.leer(contenido, mimeType).ifPresent(l -> comprobante.registrarLectura(l.texto(), l.datos()));
         if (comprobante.getEstado() != EstadoComprobante.NO_ES_COMPROBANTE) {
-            comprobante.registrarSenales(detector.detectar(comprobante));
+            var senales = new ArrayList<>(detector.detectar(comprobante));
+            detectorEdicion.detectar(contenido).ifPresent(senales::add);
+            comprobante.registrarSenales(senales);
             capturaAnteriorIlegible(comprobante).ifPresent(a -> comprobante.registrarReenvioDe(a.getId()));
         }
         return new ResultadoRecepcion.Registrado(repository.save(comprobante));

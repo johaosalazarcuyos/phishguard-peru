@@ -13,7 +13,9 @@ public record Senal(Tipo tipo, String detalle) {
         FECHA_FUTURA(Gravedad.ALTA),
         MONTO_INVALIDO(Gravedad.ALTA),
         COMPROBANTE_ANTIGUO(Gravedad.MEDIA),
-        SIN_CODIGO_SEGURIDAD(Gravedad.MEDIA);
+        SIN_CODIGO_SEGURIDAD(Gravedad.MEDIA),
+        /** HU-07 (experimental): metadatos de un editor de fotos. */
+        POSIBLE_EDICION(Gravedad.MEDIA);
 
         private final Gravedad gravedad;
 
