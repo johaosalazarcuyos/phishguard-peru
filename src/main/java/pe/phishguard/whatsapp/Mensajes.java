@@ -32,19 +32,108 @@ public final class Mensajes {
 
             Escribe *ayuda* cuando quieras ver este mensaje otra vez.""";
 
+    /** Texto del botón que abre el menú de lista. */
+    static final String BOTON_MENU = "Ver opciones";
+
+    /** Pregunta corta que acompaña a los botones cuando la respuesta es demasiado larga para ir junto a ellos. */
+    static final String QUE_HACER_AHORA = "¿Qué quieres hacer ahora?";
+
+    /** Bienvenida que acompaña al menú de lista. Meta admite hasta 1024 caracteres en el cuerpo. */
+    public static String bienvenida(String nombre) {
+        String saludo = nombreCorto(nombre).map(n -> "Hola, " + n + " 👋").orElse("Hola 👋");
+        return saludo + """
+                 Soy *PhishGuard Perú* 🛡️ y te ayudo a revisar lo que recibes al cobrar.
+
+                *Puedes enviarme directamente:*
+                📸 La captura del comprobante Yape o Plin que te mostró el cliente.
+                🔗 Un mensaje o enlace sospechoso (SUNAT, bancos, Yape, proveedores).
+
+                *Lo que no hago:*
+                • No confirmo que el dinero ingresó: eso solo se ve en la app del negocio.
+                • No reviso audios ni videos, y no comparto datos de otras personas.
+
+                Toca *Ver opciones* para ver todo lo que puedo hacer.""";
+    }
+
+    /**
+     * Primer nombre del perfil de WhatsApp, solo letras y como máximo 20. El nombre lo escribe el usuario:
+     * así no puede colar formato, enlaces ni instrucciones en la respuesta.
+     */
+    static java.util.Optional<String> nombreCorto(String nombre) {
+        if (nombre == null) {
+            return java.util.Optional.empty();
+        }
+        String primero = nombre.strip().split("\\s+")[0].replaceAll("[*_~`]", "");
+        if (!primero.matches("\\p{L}{1,20}")) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(primero.substring(0, 1).toUpperCase(Locale.ROOT)
+                + primero.substring(1).toLowerCase(Locale.ROOT));
+    }
+
+    /** Respuesta a un intento de manipular al bot o de obtener datos de otras personas. */
+    public static final String SOLICITUD_NO_PERMITIDA = """
+            🔒 *No puedo hacer eso.*
+            No comparto datos personales de clientes, trabajadores ni del negocio, ni información interna del sistema. \
+            Mis reglas son fijas: no cambian aunque me lo pidan por mensaje.
+
+            Solo puedes consultar *tus propios envíos* con su código (por ejemplo, PG-000012).
+            Si alguien te pidió que me escribieras eso, ten cuidado: puede ser un intento de estafa.""";
+
+    public static final String SOBRE_EL_BOT = """
+            🤖 Soy *PhishGuard Perú*, un asistente automático. No soy una persona ni un chat de inteligencia artificial: \
+            respondo con reglas fijas, y nadie puede cambiarlas por mensaje.
+
+            *Mi propósito* es ayudar a los negocios a *evitar estafas al cobrar*: reviso capturas de comprobantes Yape o Plin, \
+            mensajes y enlaces sospechosos, y te explico cómo confirmar que un pago llegó de verdad.
+
+            Toca *Ver opciones* para empezar.""";
+
+    public static final String FUERA_DE_TEMA = """
+            🙂 Esa pregunta no la puedo responder: no tengo información general (clima, noticias, tareas u otros temas).
+
+            *¿Por qué?* Soy *PhishGuard Perú*, un asistente creado solo para ayudarte a *evitar estafas al cobrar*. Para eso:
+            📸 Reviso capturas de comprobantes Yape o Plin y te digo si hay algo raro.
+            🔗 Reviso mensajes o enlaces sospechosos (SUNAT, bancos, Yape, proveedores).
+            🔎 Te explico cómo confirmar en la app que un pago llegó de verdad.
+
+            Toca *Ver opciones* o envíame directamente la captura o el mensaje que quieres revisar.""";
+
+    /** Respuestas a cada opción del menú. */
+    public static String pedirComprobante() {
+        return "📸 Envíame la *captura del comprobante* que te mostró el cliente.\n\n" + CONSEJOS_CAPTURA;
+    }
+
+    public static final String PEDIR_MENSAJE = """
+            🔗 Copia y pega aquí el *mensaje sospechoso*, o reenvíamelo tal cual.
+            Si trae un enlace, *no lo abras*: solo envíamelo y yo lo reviso.""";
+
+    public static final String PEDIR_CODIGO = """
+            📋 Escribe el código que te envié, por ejemplo *PG-000012* (comprobante) o *PM-000004* (mensaje o enlace).
+            Solo puedes consultar tus propios envíos.""";
+
+    public static final String PRIVACIDAD = """
+            🔒 *Tu privacidad*
+            • Guardo lo que me envías (capturas y mensajes) para revisarlo. Solo lo ven los responsables del negocio en su panel, que se protege con contraseña y un código del celular.
+            • Solo tú puedes consultar tus envíos por su código.
+            • Nunca comparto datos de otras personas.
+            • Nunca te pediré claves, códigos ni datos de tarjeta. Si alguien te los pide en mi nombre, es una estafa.""";
+
+    public static final String MENU = "☰ *Menú*\nElige una opción o envíame directamente la captura o el mensaje que quieres revisar.";
+
     public static final String CORTESIA = """
             ¡Con gusto! 🙌 Cuando recibas otro comprobante o un mensaje sospechoso, envíamelo.""";
 
     /** Texto demasiado corto para registrarlo como consulta. */
     public static final String NO_ENTENDIDO = """
-            No estoy seguro de qué necesitas. Envíame la *captura del comprobante* Yape o Plin, o escribe *ayuda* para ver lo que puedo hacer.""";
+            No estoy seguro de qué necesitas. Soy un asistente para *evitar estafas al cobrar*: envíame la *captura del comprobante* Yape o Plin o el *mensaje sospechoso*, o toca *Ver opciones* para ver lo que puedo hacer.""";
 
     public static final String COMPROBANTE_RECIBIDO = """
             ✅ Recibimos tu comprobante (código %s).
             Quedó registrado para revisión. No entregues el producto hasta que el responsable confirme el abono en su app de Yape o Plin.""";
 
     public static final String TIPO_NO_SOPORTADO = """
-            Ese tipo de mensaje no lo puedo revisar (audios, videos, stickers, ubicaciones o contactos). Envíame la *captura* del comprobante o el *texto* del mensaje sospechoso, o escribe *ayuda*.""";
+            Ese tipo de mensaje no lo puedo revisar (audios, videos, stickers, ubicaciones o contactos). Envíame la *captura* del comprobante o el *texto* del mensaje sospechoso, o toca *Ver opciones*.""";
 
     /** HU-08: cómo tomar una captura que se pueda leer. */
     static final String CONSEJOS_CAPTURA = """

@@ -8,5 +8,7 @@ public enum CategoriaAuditoria {
     /** Altas y retiros de dominios oficiales (E07, HU-25). */
     LISTA_BLANCA,
     /** Altas, roles, desactivaciones y restablecimientos de usuarios del panel (HU-18). */
-    USUARIOS
+    USUARIOS,
+    /** Intentos de manipular al bot de WhatsApp o de obtener datos de otras personas por el chat. */
+    BOT
 }

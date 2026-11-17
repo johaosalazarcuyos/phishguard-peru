@@ -1,0 +1,10 @@
+# Resultados y datos locales de cada corrida
+*.json
+*.jsonl
+*.log
+*.out
+cookie.txt
+totp-qa.txt
+credenciales-qa.env
+storage/
+sec/

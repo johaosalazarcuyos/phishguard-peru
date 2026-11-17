@@ -16,6 +16,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import pe.phishguard.auditoria.AuditoriaService;
@@ -116,7 +118,15 @@ public class SeguridadConfig {
                 .headers(h -> h
                         .contentSecurityPolicy(csp -> csp.policyDirectives(CSP))
                         // El enlace de recuperación lleva el token en la URL: que no se filtre en el Referer
-                        .referrerPolicy(r -> r.policy(ReferrerPolicy.NO_REFERRER)));
+                        .referrerPolicy(r -> r.policy(ReferrerPolicy.NO_REFERRER))
+                        // Escaneo OWASP ZAP: el panel no usa cámara, micrófono, ubicación ni pagos
+                        .permissionsPolicyHeader(p -> p.policy(
+                                "camera=(), microphone=(), geolocation=(), payment=(), usb=()"))
+                        // Aislamiento entre orígenes: otra web no puede abrir el panel ni cargar sus recursos
+                        .crossOriginOpenerPolicy(c -> c.policy(
+                                CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy.SAME_ORIGIN))
+                        .crossOriginResourcePolicy(c -> c.policy(
+                                CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy.SAME_ORIGIN)));
         return http.build();
     }
 

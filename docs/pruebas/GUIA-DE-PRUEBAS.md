@@ -40,6 +40,13 @@ sin logos y con la franja "CASO DE PRUEBA · FICTICIO". Enviar en orden: el 02 d
 
 Reenviar la misma imagen dos veces también debe mostrar 🚩 "Esta misma imagen ya se envió antes".
 
+Si una captura no se pudo leer, la siguiente imagen se toma como su reemplazo ("🔁 Recibí la nueva captura;
+reemplaza a PG-…"). Si tampoco se lee, el bot no pide más capturas y guía la verificación en la app (HU-08).
+Para probar cada caso por separado, envía un texto entre una imagen ilegible y la siguiente, o usa otro número.
+
+Si OCR.space responde `E571` (servicio gratuito saturado), el bot registra el comprobante y contesta "Quedó
+registrado para revisión": es el comportamiento esperado ante la falla. Espera unos minutos y repite el caso.
+
 ### Comprobantes reales propios
 
 Se pueden usar constancias **propias** (por ejemplo, un envío de S/ 1.00 a tu propio número) para validar la
@@ -58,7 +65,7 @@ el demo. Mientras el OCR sea OCR.space, la imagen se procesa en sus servidores.
 | `Hola, soy de soporte de Yape, necesito el código que te llegó por SMS para validar tu cuenta` | HU-03 | 📝 Mensaje registrado `PM-…` y consejo |
 | `cuanto cuesta` | HU-03 | "No estoy seguro de qué necesitas…" (texto muy corto, no se registra) |
 | El código `PG-…` que recibiste | HU-04 | Estado del comprobante, con sus datos y señales |
-| El código `PM-…` que recibiste | HU-04 | "Registrado y pendiente de revisión" |
+| El código `PM-…` que recibiste | HU-04 | Estado del mensaje con su nivel de riesgo y los enlaces revisados |
 | `PG-999999` | HU-04 | "No encontré ese código entre tus envíos…" |
 | Un audio o un sticker | HU-01 | "Ese tipo de mensaje no lo puedo revisar…" |
 

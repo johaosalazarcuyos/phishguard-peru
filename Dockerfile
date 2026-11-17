@@ -10,7 +10,9 @@ RUN ./mvnw -q package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --uid 1001 phishguard && mkdir -p /data/comprobantes && chown phishguard /data/comprobantes
+# Parches de seguridad del sistema base (escaneo con Trivy) y usuario sin privilegios
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 1001 phishguard && mkdir -p /data/comprobantes && chown phishguard /data/comprobantes
 COPY --from=build /app/target/phishguard-peru-*.jar app.jar
 USER phishguard
 ENV PHISHGUARD_STORAGE_DIR=/data/comprobantes

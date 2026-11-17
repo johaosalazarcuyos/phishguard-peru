@@ -14,10 +14,13 @@ public record WhatsAppProperties(
         String phoneNumberId,
         String graphVersion,
         boolean verifySignature,
-        String testRecipients) {
+        String testRecipients,
+        String graphHost) {
 
+    /** Por defecto la Graph API de Meta; las pruebas de punta a punta lo apuntan a un simulador local. */
     public String graphBaseUrl() {
-        return "https://graph.facebook.com/" + graphVersion;
+        String host = graphHost == null || graphHost.isBlank() ? "https://graph.facebook.com" : graphHost.strip();
+        return host.replaceAll("/+$", "") + "/" + graphVersion;
     }
 
     /**

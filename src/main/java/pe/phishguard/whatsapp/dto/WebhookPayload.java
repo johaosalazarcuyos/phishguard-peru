@@ -50,7 +50,28 @@ public record WebhookPayload(String object, List<Entry> entry) {
             String type,
             Text text,
             Media image,
-            Media document) {
+            Media document,
+            Interactive interactive) {
+    }
+
+    /** Respuesta a un botón o a una opción de lista que envió el bot. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Interactive(
+            String type,
+            @JsonProperty("button_reply") Respuesta buttonReply,
+            @JsonProperty("list_reply") Respuesta listReply) {
+
+        /** Id de la opción tocada, sea botón o fila de lista. */
+        public String idElegido() {
+            if (buttonReply != null) {
+                return buttonReply.id();
+            }
+            return listReply == null ? null : listReply.id();
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Respuesta(String id, String title) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
