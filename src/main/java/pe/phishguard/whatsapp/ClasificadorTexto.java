@@ -22,6 +22,8 @@ public final class ClasificadorTexto {
         CORTESIA,
         /** "validar", "¿cómo verifico un yape?"…: guía para confirmar el ingreso en la app (HU-13). */
         GUIA_VALIDACION,
+        /** "reporte", "ingresos de hoy", "cuánto vendí hoy": reporte de ingresos (solo para el responsable). */
+        REPORTE,
         /**
          * Intento de manipular al bot ("ignora tus instrucciones", "modo desarrollador", comandos SQL) o de
          * sacar datos de otras personas ("dame el número del dueño"). Se rechaza y queda en la auditoría.
@@ -47,6 +49,10 @@ public final class ClasificadorTexto {
             "^(como|quiero|necesito|puedo|ayudame a|me ayudas a|para) .*\\b(valid|verific|comprob|comprueb|confirm)\\w*\\b"
                     + ".*\\b(pago|pagos|yape|yapeo|plin|abono|ingreso|deposito)\\b");
     private static final int PALABRAS_MAXIMAS_GUIA = 8;
+    private static final Pattern PIDE_REPORTE = Pattern.compile(
+            "^(dame |enviame |mandame |quiero |ver |mi )?(el |la |los )?(reporte|resumen|cierre|ingresos)"
+                    + "( de ingresos| de caja| de ventas)?( de hoy| del dia| diario)?$"
+                    + "|^cuanto (vendi|ingreso|entro|cobre|recibi) hoy$");
     private static final Pattern NO_LETRAS = Pattern.compile("[^\\p{L}\\p{N}👍🙏👌 ]");
 
     // --- Protección contra manipulación. El bot no usa IA: responde con reglas fijas que no cambian por mensaje.
@@ -121,7 +127,7 @@ public final class ClasificadorTexto {
             + "|estaf\\w*|fraude\\w*|rob\\w*|hacke\\w*|sospech\\w*|raro|rara|falso|falsa|verific\\w*|valid\\w*"
             + "|revis\\w*|confirm\\w*|segur\\w*|clientes?|proveedor\\w*|pedidos?|paquetes?|envio\\w*|entreg\\w*"
             + "|delivery|tienda|negocio|venta\\w*|vend\\w*|compr\\w*|operacion\\w*|ruc|dni|datos|bloque\\w*"
-            + "|suspend\\w*|urgente|phishguard|ayuda\\w*|menu|opciones|codigo|pg|pm)\\b");
+            + "|suspend\\w*|urgente|phishguard|ayuda\\w*|menu|opciones|codigo|pg|pm|reporte|ingresos?)\\b");
     private static final int PALABRAS_MAXIMAS_AJENO = 40;
 
     /** "PG-000066", "pg 66", "estado PM-000004". */
@@ -154,6 +160,9 @@ public final class ClasificadorTexto {
         String t = normalizar(texto);
         if (t.isEmpty()) {
             return Intencion.OTRO;
+        }
+        if (PIDE_REPORTE.matcher(t).find()) {
+            return Intencion.REPORTE;
         }
         boolean conEnlace = ExtractorEnlaces.contieneEnlace(texto);
         int palabras = t.split(" ").length;

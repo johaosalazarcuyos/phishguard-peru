@@ -34,4 +34,7 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
     List<Comprobante> findByReenvioDeOrderByIdAsc(Long id);
 
     long countByRecibidoEnGreaterThanEqual(Instant desde);
+
+    /** Agente móvil: comprobantes recientes del mismo monto, para verificarlos con un ingreso que acaba de llegar. */
+    List<Comprobante> findByMontoAndRecibidoEnAfterOrderByRecibidoEnDesc(java.math.BigDecimal monto, Instant desde);
 }

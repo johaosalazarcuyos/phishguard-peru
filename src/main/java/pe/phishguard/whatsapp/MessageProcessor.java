@@ -6,6 +6,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import pe.phishguard.auditoria.AuditoriaService;
 import pe.phishguard.auditoria.CategoriaAuditoria;
+import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.comprobante.ComprobanteRepository;
 import pe.phishguard.comprobante.ComprobanteService;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
@@ -13,11 +15,18 @@ import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.consulta.ConsultaService;
 import pe.phishguard.lectura.ExtractorEnlaces;
 import pe.phishguard.contacto.ContactoService;
+import pe.phishguard.ingresos.ConciliacionService;
+import pe.phishguard.ingresos.ConciliacionService.Verificacion;
+import pe.phishguard.ingresos.ReporteService;
+import pe.phishguard.whatsapp.WhatsAppClient.Boton;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Media;
 import pe.phishguard.whatsapp.dto.WebhookPayload.Message;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Decide qué hacer con cada mensaje entrante y responde al trabajador.
@@ -37,6 +46,8 @@ public class MessageProcessor {
     private static final List<Opcion> TRAS_COMPROBANTE = List.of(Opcion.COMPROBANTE, Opcion.MENU);
     private static final List<Opcion> TRAS_CONSULTA = List.of(Opcion.MENSAJE, Opcion.MENU);
     private static final List<Opcion> SOLO_MENU = List.of(Opcion.MENU);
+    /** Botón "Verificar de nuevo" de un comprobante: "verificar_pg_<id>". */
+    static final String PREFIJO_VERIFICAR = "verificar_pg_";
 
     private final ComprobanteService comprobanteService;
     private final WhatsAppClient whatsAppClient;
@@ -44,16 +55,28 @@ public class MessageProcessor {
     private final ConsultaService consultaService;
     private final ConsultaEstado consultaEstado;
     private final AuditoriaService auditoriaService;
+    private final ConciliacionService conciliacion;
+    private final ComprobanteRepository comprobantes;
+    private final ReporteService reportes;
+    private final Responsables responsables;
+    private final Clock clock;
 
     public MessageProcessor(ComprobanteService comprobanteService, WhatsAppClient whatsAppClient,
                             ContactoService contactoService, ConsultaService consultaService,
-                            ConsultaEstado consultaEstado, AuditoriaService auditoriaService) {
+                            ConsultaEstado consultaEstado, AuditoriaService auditoriaService,
+                            ConciliacionService conciliacion, ComprobanteRepository comprobantes,
+                            ReporteService reportes, Responsables responsables, Clock clock) {
         this.comprobanteService = comprobanteService;
         this.whatsAppClient = whatsAppClient;
         this.contactoService = contactoService;
         this.consultaService = consultaService;
         this.consultaEstado = consultaEstado;
         this.auditoriaService = auditoriaService;
+        this.conciliacion = conciliacion;
+        this.comprobantes = comprobantes;
+        this.reportes = reportes;
+        this.responsables = responsables;
+        this.clock = clock;
     }
 
     @Async
@@ -88,6 +111,10 @@ public class MessageProcessor {
     /** El usuario tocó un botón o una opción del menú. Un id desconocido se trata como un pedido de menú. */
     private void responderOpcion(Message message, Destinatario remitente, String nombreRemitente) {
         String id = message.interactive() == null ? null : message.interactive().idElegido();
+        if (id != null && id.startsWith(PREFIJO_VERIFICAR)) {
+            verificarDeNuevo(id.substring(PREFIJO_VERIFICAR.length()), remitente);
+            return;
+        }
         Opcion opcion = Opcion.desdeId(id).orElse(Opcion.MENU);
         switch (opcion) {
             case COMPROBANTE -> responder(remitente, Mensajes.pedirComprobante());
@@ -111,6 +138,12 @@ public class MessageProcessor {
         switch (intencion) {
             case SALUDO_O_AYUDA -> {
                 mostrarMenu(remitente, Mensajes.bienvenida(nombreRemitente));
+                return;
+            }
+            case REPORTE -> {
+                responder(remitente, responsables.esResponsable(remitente.telefono())
+                        ? Mensajes.reporteDiario(reportes.generar(LocalDate.now(clock)))
+                        : Mensajes.REPORTE_SOLO_RESPONSABLE);
                 return;
             }
             case GUIA_VALIDACION -> {
@@ -182,11 +215,63 @@ public class MessageProcessor {
             case ResultadoRecepcion.Registrado r when r.comprobante().getEstado() == EstadoComprobante.NO_ES_COMPROBANTE ->
                     consultaService.registrarCaptura(r.comprobante())
                             .ifPresent(c -> responderConBotones(remitente, Mensajes.consultaRegistrada(c), TRAS_CONSULTA));
-            case ResultadoRecepcion.Registrado r ->
-                    responderConBotones(remitente, Mensajes.comprobanteRegistrado(r.comprobante()), TRAS_COMPROBANTE);
+            case ResultadoRecepcion.Registrado r -> responderComprobante(remitente, r.comprobante());
             case ResultadoRecepcion.ArchivoInvalido a -> responder(remitente, Mensajes.ARCHIVO_INVALIDO);
             case ResultadoRecepcion.Fallido f -> responder(remitente, Mensajes.ERROR_RECEPCION);
         }
+    }
+
+    /**
+     * Agente móvil: el comprobante se cruza con los ingresos que vio el celular del negocio. Si el pago aún no llega,
+     * se ofrece "Verificar de nuevo" (y el bot avisa solo cuando llegue: ver AvisosIngresos).
+     */
+    private void responderComprobante(Destinatario remitente, Comprobante c) {
+        Verificacion v = verificar(c);
+        String texto = Mensajes.comprobanteRegistrado(c, v);
+        if (v instanceof Verificacion.Pendiente) {
+            responderConBotonesLibres(remitente, texto, botonesVerificar(c));
+        } else {
+            responderConBotones(remitente, texto, TRAS_COMPROBANTE);
+        }
+    }
+
+    /** El trabajador tocó "Verificar de nuevo". Solo puede verificar sus propios comprobantes. */
+    private void verificarDeNuevo(String idTexto, Destinatario remitente) {
+        Comprobante c;
+        try {
+            c = comprobantes.findById(Long.parseLong(idTexto))
+                    .filter(x -> ConsultaEstado.esDelMismoUsuario(x.getTelefono(), x.getUserId(), remitente))
+                    .orElse(null);
+        } catch (NumberFormatException e) {
+            c = null;
+        }
+        if (c == null) {
+            responder(remitente, Mensajes.VERIFICACION_NO_DISPONIBLE);
+            return;
+        }
+        Verificacion v = verificar(c);
+        if (v instanceof Verificacion.Verificado ver) {
+            responderConBotones(remitente, Mensajes.pagoVerificado(c, ver.ingreso()), TRAS_COMPROBANTE);
+        } else if (v instanceof Verificacion.Pendiente) {
+            responderConBotonesLibres(remitente, c.codigo() + ": " + Mensajes.PAGO_PENDIENTE, botonesVerificar(c));
+        } else {
+            responderConBotones(remitente, Mensajes.comprobanteRegistrado(c), TRAS_COMPROBANTE);
+        }
+    }
+
+    private Verificacion verificar(Comprobante c) {
+        try {
+            Verificacion v = conciliacion.verificar(c);
+            return v == null ? new Verificacion.NoAplica() : v;
+        } catch (RuntimeException e) {
+            log.error("No se pudo verificar {} con los ingresos: {}", c.codigo(), e.getMessage());
+            return new Verificacion.NoAplica();
+        }
+    }
+
+    private static List<Boton> botonesVerificar(Comprobante c) {
+        return List.of(new Boton(PREFIJO_VERIFICAR + c.getId(), "🔄 Verificar de nuevo"),
+                new Boton(Opcion.MENU.id(), Opcion.MENU.tituloBoton()));
     }
 
     /** Una imagen puede llegar como "image" o reenviada como documento con tipo image/*. */
@@ -227,12 +312,20 @@ public class MessageProcessor {
      * con una pregunta corta. Si los botones fallan, el usuario igual recibe la respuesta.
      */
     private void responderConBotones(Destinatario destinatario, String texto, List<Opcion> botones) {
+        enviarConBotones(destinatario, texto, cuerpo -> whatsAppClient.sendButtons(destinatario, cuerpo, botones));
+    }
+
+    private void responderConBotonesLibres(Destinatario destinatario, String texto, List<Boton> botones) {
+        enviarConBotones(destinatario, texto, cuerpo -> whatsAppClient.sendBotones(destinatario, cuerpo, botones));
+    }
+
+    private void enviarConBotones(Destinatario destinatario, String texto, Consumer<String> enviarBotones) {
         boolean cabe = texto.length() <= MAX_CUERPO_INTERACTIVO;
         if (!cabe && !responder(destinatario, texto)) {
             return;
         }
         try {
-            whatsAppClient.sendButtons(destinatario, cabe ? texto : Mensajes.QUE_HACER_AHORA, botones);
+            enviarBotones.accept(cabe ? texto : Mensajes.QUE_HACER_AHORA);
             log.info("Respuesta con botones enviada a {}", destinatario.enmascarado());
         } catch (RuntimeException e) {
             log.warn("No se pudieron enviar los botones a {}: {}", destinatario.enmascarado(), e.getMessage());

@@ -13,6 +13,7 @@
     <nav class="menu">
         <a th:href="@{/panel}" th:classappend="${seccion == 'inicio'} ? 'activo'">Inicio</a>
         <a th:href="@{/panel/historial}" th:classappend="${seccion == 'historial'} ? 'activo'">Historial</a>
+        <a th:href="@{/panel/ingresos}" th:classappend="${seccion == 'ingresos'} ? 'activo'">Ingresos</a>
         <a th:href="@{/panel/lista-blanca}" th:classappend="${seccion == 'lista-blanca'} ? 'activo'">Lista blanca</a>
         <a th:href="@{/panel/auditoria}" th:classappend="${seccion == 'auditoria'} ? 'activo'">Auditoría</a>
         <a th:href="@{/panel/usuarios}" th:if="${esAdmin}"

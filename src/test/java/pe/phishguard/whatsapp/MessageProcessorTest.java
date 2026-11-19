@@ -5,7 +5,15 @@ import org.junit.jupiter.api.Test;
 import pe.phishguard.auditoria.AuditoriaService;
 import pe.phishguard.auditoria.CategoriaAuditoria;
 import pe.phishguard.comprobante.Comprobante;
+import pe.phishguard.comprobante.ComprobanteRepository;
 import pe.phishguard.comprobante.ComprobanteService;
+import pe.phishguard.config.TiempoConfig;
+import pe.phishguard.ingresos.ConciliacionService;
+import pe.phishguard.ingresos.Ingreso;
+import pe.phishguard.ingresos.ReporteService;
+
+import java.time.Clock;
+import java.time.Instant;
 import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.comprobante.ComprobanteService.SolicitudRecepcion;
 import pe.phishguard.comprobante.ResultadoRecepcion;
@@ -42,6 +50,10 @@ class MessageProcessorTest {
     private ConsultaService consultaService;
     private ConsultaEstado consultaEstado;
     private AuditoriaService auditoriaService;
+    private ConciliacionService conciliacion;
+    private ComprobanteRepository comprobantes;
+    private ReporteService reportes;
+    private Responsables responsables;
     private MessageProcessor processor;
 
     @BeforeEach
@@ -52,8 +64,92 @@ class MessageProcessorTest {
         consultaService = mock(ConsultaService.class);
         consultaEstado = mock(ConsultaEstado.class);
         auditoriaService = mock(AuditoriaService.class);
+        conciliacion = mock(ConciliacionService.class);
+        comprobantes = mock(ComprobanteRepository.class);
+        reportes = mock(ReporteService.class);
+        responsables = mock(Responsables.class);
         processor = new MessageProcessor(comprobanteService, whatsAppClient, contactoService, consultaService,
-                consultaEstado, auditoriaService);
+                consultaEstado, auditoriaService, conciliacion, comprobantes, reportes, responsables,
+                Clock.fixed(Instant.parse("2026-11-18T20:00:00Z"), TiempoConfig.ZONA_PERU));
+    }
+
+    // --- Agente móvil: verificación del pago y reporte
+
+    private Comprobante comprobanteLeido(long id) {
+        Comprobante c = mock(Comprobante.class);
+        when(c.getId()).thenReturn(id);
+        when(c.codigo()).thenReturn("PG-%06d".formatted(id));
+        when(c.getEstado()).thenReturn(EstadoComprobante.LEIDO);
+        when(c.getTelefono()).thenReturn("51987654321");
+        return c;
+    }
+
+    private static Ingreso ingreso() {
+        Ingreso i = mock(Ingreso.class);
+        when(i.getMonto()).thenReturn(new java.math.BigDecimal("35.00"));
+        when(i.getBilletera()).thenReturn(pe.phishguard.lectura.Billetera.YAPE);
+        when(i.getRecibidoEn()).thenReturn(Instant.parse("2026-11-18T19:55:00Z"));
+        when(i.getPagador()).thenReturn("Juan Perez");
+        return i;
+    }
+
+    @Test
+    void siElCelularDelNegocioRecibioElPagoLoConfirma() {
+        Comprobante c = comprobanteLeido(21);
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Registrado(c));
+        Ingreso ingreso = ingreso();
+        when(conciliacion.verificar(c)).thenReturn(new ConciliacionService.Verificacion.Verificado(ingreso));
+
+        processor.process(imagen("image", "image/jpeg"), null);
+
+        verify(whatsAppClient).sendButtons(eq(TELEFONO), contains("Pago verificado"), any());
+        verify(whatsAppClient).sendButtons(eq(TELEFONO), contains("Ya puedes entregar el producto"), any());
+    }
+
+    @Test
+    void siElPagoNoLlegaOfreceVerificarDeNuevo() {
+        Comprobante c = comprobanteLeido(22);
+        when(comprobanteService.recibir(any())).thenReturn(new ResultadoRecepcion.Registrado(c));
+        when(conciliacion.verificar(c)).thenReturn(new ConciliacionService.Verificacion.Pendiente());
+
+        processor.process(imagen("image", "image/jpeg"), null);
+
+        verify(whatsAppClient).sendBotones(eq(TELEFONO), contains("todavía no llega"),
+                eq(List.of(new WhatsAppClient.Boton("verificar_pg_22", "🔄 Verificar de nuevo"),
+                        new WhatsAppClient.Boton("op_menu", "☰ Menú"))));
+    }
+
+    @Test
+    void verificarDeNuevoSoloFuncionaConComprobantesPropios() {
+        Comprobante propio = comprobanteLeido(23);
+        Comprobante ajeno = comprobanteLeido(24);
+        when(ajeno.getTelefono()).thenReturn("51911111111");
+        when(comprobantes.findById(23L)).thenReturn(Optional.of(propio));
+        when(comprobantes.findById(24L)).thenReturn(Optional.of(ajeno));
+        Ingreso ingreso = ingreso();
+        when(conciliacion.verificar(propio)).thenReturn(new ConciliacionService.Verificacion.Verificado(ingreso));
+
+        processor.process(opcion("verificar_pg_23"), null);
+        processor.process(opcion("verificar_pg_24"), null);
+        processor.process(opcion("verificar_pg_abc"), null);
+
+        verify(whatsAppClient).sendButtons(eq(TELEFONO), contains("Pago verificado"), any());
+        verify(conciliacion, never()).verificar(ajeno);
+        verify(whatsAppClient, org.mockito.Mockito.times(2)).sendText(TELEFONO, Mensajes.VERIFICACION_NO_DISPONIBLE);
+    }
+
+    @Test
+    void elReporteSoloSeLoDaAlResponsable() {
+        when(reportes.generar(any())).thenReturn(new ReporteService.ReporteDiario(
+                java.time.LocalDate.of(2026, 11, 18), List.of(), 0, java.math.BigDecimal.ZERO, 0, List.of(), List.of()));
+        when(responsables.esResponsable("51987654321")).thenReturn(true);
+
+        processor.process(texto("reporte de hoy"), null);
+        verify(whatsAppClient).sendText(eq(TELEFONO), contains("Reporte de ingresos"));
+
+        when(responsables.esResponsable("51987654321")).thenReturn(false);
+        processor.process(texto("reporte"), null);
+        verify(whatsAppClient).sendText(TELEFONO, Mensajes.REPORTE_SOLO_RESPONSABLE);
     }
 
     @Test

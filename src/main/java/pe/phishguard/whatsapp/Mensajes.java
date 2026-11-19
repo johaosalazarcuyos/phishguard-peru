@@ -7,6 +7,9 @@ import pe.phishguard.comprobante.Comprobante;
 import pe.phishguard.comprobante.EstadoComprobante;
 import pe.phishguard.config.TiempoConfig;
 import pe.phishguard.consulta.Consulta;
+import pe.phishguard.ingresos.ConciliacionService;
+import pe.phishguard.ingresos.Ingreso;
+import pe.phishguard.ingresos.ReporteService;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -27,7 +30,7 @@ public final class Mensajes {
             🔎 La palabra *validar*, y te explico cómo confirmar en la app que un pago llegó de verdad.
 
             *Lo que no hago:*
-            • No confirmo que el dinero ingresó: eso solo se ve en la app de Yape o Plin del responsable.
+            • Solo confirmo que un pago llegó si el negocio vinculó su celular con PhishGuard; si no, te explico cómo verlo en la app.
             • No bloqueo pagos ni reviso audios, videos o llamadas.
 
             Escribe *ayuda* cuando quieras ver este mensaje otra vez.""";
@@ -49,7 +52,7 @@ public final class Mensajes {
                 🔗 Un mensaje o enlace sospechoso (SUNAT, bancos, Yape, proveedores).
 
                 *Lo que no hago:*
-                • No confirmo que el dinero ingresó: eso solo se ve en la app del negocio.
+                • Solo confirmo que un pago llegó si el negocio vinculó su celular con PhishGuard; si no, te explico cómo verlo en la app.
                 • No reviso audios ni videos, y no comparto datos de otras personas.
 
                 Toca *Ver opciones* para ver todo lo que puedo hacer.""";
@@ -161,6 +164,81 @@ public final class Mensajes {
         String reenvio = c.getReenvioDe() == null ? ""
                 : "🔁 Recibí la nueva captura; reemplaza a PG-%06d.\n".formatted(c.getReenvioDe());
         return reenvio + respuestaComprobante(c);
+    }
+
+    // --- Agente móvil: verificación del pago con las notificaciones del celular del negocio
+
+    private static final DateTimeFormatter HORA_INGRESO =
+            DateTimeFormatter.ofPattern("h:mm a", Locale.forLanguageTag("es-PE")).withZone(TiempoConfig.ZONA_PERU);
+
+    /** Respuesta al comprobante según lo que encontró el celular del negocio. */
+    public static String comprobanteRegistrado(Comprobante c, ConciliacionService.Verificacion v) {
+        return switch (v) {
+            case ConciliacionService.Verificacion.Verificado ver -> pagoVerificado(c, ver.ingreso());
+            case ConciliacionService.Verificacion.Pendiente p -> comprobanteRegistrado(c) + "\n\n" + PAGO_PENDIENTE;
+            default -> comprobanteRegistrado(c);
+        };
+    }
+
+    static final String PAGO_PENDIENTE = """
+            ⏳ *Este pago todavía no llega al celular del negocio.*
+            No entregues el producto aún. Te aviso apenas llegue, o toca *Verificar de nuevo* en un momento.""";
+
+    /** El dinero llegó: lo confirma la notificación del celular del negocio, no la captura del cliente. */
+    public static String pagoVerificado(Comprobante c, Ingreso i) {
+        String pagador = i.getPagador() == null ? "" : " de *" + i.getPagador() + "*";
+        String alerta = c.listaSenales().isEmpty() ? ""
+                : "\n\nℹ️ La captura tenía detalles raros, pero lo que vale es que el dinero sí llegó al negocio.";
+        return """
+                ✅ *Pago verificado* (código %s)
+                El celular del negocio recibió *S/ %s* por %s a las %s%s.
+                Ya puedes entregar el producto.%s""".formatted(c.codigo(),
+                String.format(Locale.US, "%,.2f", i.getMonto()), i.getBilletera().nombre(),
+                HORA_INGRESO.format(i.getRecibidoEn()), pagador, alerta);
+    }
+
+    /** Aviso al trabajador cuando el pago llega después de enviar la captura. */
+    public static String pagoLlego(Comprobante c, Ingreso i) {
+        return "🔔 *Ya llegó el pago* del comprobante " + c.codigo() + ".\n" + pagoVerificado(c, i)
+                .replaceFirst("✅ \\*Pago verificado\\* \\(código [^)]+\\)\\n", "");
+    }
+
+    public static final String VERIFICACION_NO_DISPONIBLE = """
+            Ese comprobante no se puede verificar ahora: revisa el código o envía la captura otra vez.""";
+
+    public static final String REPORTE_SOLO_RESPONSABLE = """
+            🔒 El reporte de ingresos solo lo puede pedir el responsable del negocio, desde el WhatsApp registrado en el panel.""";
+
+    private static final DateTimeFormatter FECHA_REPORTE =
+            DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-PE"));
+
+    /** Reporte de ingresos del día para el responsable del negocio. */
+    public static String reporteDiario(ReporteService.ReporteDiario r) {
+        var sb = new StringBuilder("📊 *Reporte de ingresos* — ").append(FECHA_REPORTE.format(r.fecha())).append("\n\n");
+        if (r.cantidad() == 0) {
+            sb.append("No se registraron ingresos de Yape ni Plin en el celular del negocio.\n");
+        } else {
+            for (var t : r.totales()) {
+                if (t.cantidad() > 0) {
+                    sb.append("• *").append(t.billetera().nombre()).append("*: ").append(t.cantidad())
+                            .append(t.cantidad() == 1 ? " ingreso" : " ingresos").append(" — S/ ")
+                            .append(String.format(Locale.US, "%,.2f", t.monto())).append('\n');
+                }
+            }
+            sb.append("💰 *Total: S/ ").append(String.format(Locale.US, "%,.2f", r.monto())).append("* en ")
+                    .append(r.cantidad()).append(r.cantidad() == 1 ? " ingreso" : " ingresos").append('\n')
+                    .append("✅ Verificados con un comprobante: ").append(r.verificados()).append('\n');
+        }
+        if (!r.sinVerificar().isEmpty()) {
+            sb.append("\n🚩 *Comprobantes sin pago en el celular* (").append(r.sinVerificar().size())
+                    .append("). Revísalos: pueden ser capturas falsas o pagos que no llegaron:\n");
+            r.sinVerificar().stream().limit(10).forEach(c -> sb.append("• ").append(c.codigo()).append(" — S/ ")
+                    .append(String.format(Locale.US, "%,.2f", c.getMonto())).append('\n'));
+            if (r.sinVerificar().size() > 10) {
+                sb.append("… y ").append(r.sinVerificar().size() - 10).append(" más en el panel.\n");
+            }
+        }
+        return sb.append("\nEl detalle está en el panel, sección *Ingresos*.").toString();
     }
 
     private static String respuestaComprobante(Comprobante c) {

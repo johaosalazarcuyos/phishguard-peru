@@ -408,6 +408,25 @@ class PanelSeguridadTest {
         return usuario;
     }
 
+    @Test
+    void laPaginaDeIngresosSeVeYSoloElAdministradorVinculaCelulares() throws Exception {
+        MockHttpSession admin = sesionCompleta(crear(Rol.ADMIN));
+        mvc.perform(get("/panel/ingresos").session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Ingresos de Yape y Plin")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Vincular un celular")));
+        var r = mvc.perform(post("/panel/ingresos/dispositivos").with(csrf()).session(admin)
+                        .param("nombre", "Celular de caja"))
+                .andExpect(redirectedUrl("/panel/ingresos")).andReturn();
+        assertThat((String) r.getFlashMap().get("codigo")).matches("[A-Z2-9]{4}-[A-Z2-9]{4}");
+
+        MockHttpSession auditor = sesionCompleta(crear(Rol.AUDITOR));
+        mvc.perform(get("/panel/ingresos").session(auditor)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Vincular un celular"))));
+        mvc.perform(post("/panel/ingresos/dispositivos").with(csrf()).session(auditor).param("nombre", "Otro"))
+                .andExpect(status().isForbidden());
+    }
+
     private MockHttpSession login(String usuario, String clave) throws Exception {
         MockHttpSession sesion = new MockHttpSession();
         mvc.perform(post("/panel/login").with(csrf()).session(sesion).param("usuario", usuario).param("password", clave))

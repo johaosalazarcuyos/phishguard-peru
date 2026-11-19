@@ -64,6 +64,10 @@ public class SeguridadConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/webhook/**", "/actuator/health", "/actuator/health/**", "/error", "/")
                         .permitAll()
+                        // Agente móvil: se autentica con su propio token (ver AgenteMovilController), no con sesión
+                        .requestMatchers("/api/agente/**").permitAll()
+                        // Solo el administrador vincula o desvincula celulares
+                        .requestMatchers(HttpMethod.POST, "/panel/ingresos/**").hasRole(Rol.ADMIN.name())
                         .requestMatchers("/panel/login", "/panel/recuperar", "/panel/recuperar/**",
                                 "/panel/estilos/**", "/panel/js/**")
                         .permitAll()
@@ -75,7 +79,7 @@ public class SeguridadConfig {
                         .requestMatchers("/panel/usuarios", "/panel/usuarios/**").hasRole(Rol.ADMIN.name())
                         .requestMatchers("/panel/**").hasAnyRole(Rol.ADMIN.name(), Rol.AUDITOR.name())
                         .anyRequest().denyAll())
-                .csrf(c -> c.ignoringRequestMatchers("/webhook/**"))
+                .csrf(c -> c.ignoringRequestMatchers("/webhook/**", "/api/agente/**"))
                 .formLogin(f -> f
                         .loginPage("/panel/login")
                         .loginProcessingUrl("/panel/login")

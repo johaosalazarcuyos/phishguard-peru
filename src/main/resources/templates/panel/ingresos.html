@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Ingresos')}"></head>
+<body>
+<header th:replace="~{fragmentos :: menu}"></header>
+<main class="contenido">
+    <h1>Ingresos de Yape y Plin</h1>
+    <p class="sub">Los registra el agente móvil: la app PhishGuard en el celular del negocio lee las notificaciones de
+        ingreso. Con ellos, el bot confirma si el pago de un comprobante llegó de verdad.</p>
+
+    <div class="aviso exito" th:if="${exito}" th:text="${exito}">ok</div>
+    <div class="aviso error" th:if="${error}" th:text="${error}">error</div>
+    <div class="aviso info" th:if="${codigo}">
+        Código para vincular <strong th:text="${codigoPara}">celular</strong>:
+        <strong class="mono codigo-grande" th:text="${codigo}">ABCD-EFGH</strong><br>
+        Escríbelo en la app PhishGuard del celular. Vence en 10 minutos y sirve una sola vez: no se volverá a mostrar.
+    </div>
+    <div class="aviso error" th:unless="${hayAgente}">
+        No hay ningún celular vinculado: el bot no puede confirmar pagos, solo revisar las capturas.
+        <span th:if="${esAdmin}">Vincula uno en «Celulares del negocio», más abajo.</span>
+    </div>
+
+    <form class="filtros" th:action="@{/panel/ingresos}" method="get">
+        <div>
+            <label for="fecha">Día</label>
+            <input id="fecha" type="date" name="fecha" th:value="${fecha}">
+        </div>
+        <div><button type="submit">Ver</button></div>
+    </form>
+
+    <div class="rejilla">
+        <div class="tarjeta">
+            <div class="chico">💰 Total del día</div>
+            <div class="cifra" th:text="${@formatos.monto(reporte.monto())}">S/ 0.00</div>
+            <div class="chico" th:text="|${reporte.cantidad()} ingresos|">0 ingresos</div>
+        </div>
+        <div class="tarjeta" th:each="t : ${reporte.totales()}">
+            <div class="chico" th:text="${t.billetera().nombre()}">Yape</div>
+            <div class="cifra" th:text="${@formatos.monto(t.monto())}">S/ 0.00</div>
+            <div class="chico" th:text="|${t.cantidad()} ingresos|">0 ingresos</div>
+        </div>
+        <div class="tarjeta">
+            <div class="chico">🚩 Comprobantes sin pago</div>
+            <div class="cifra alto" th:text="${#lists.size(reporte.sinVerificar())}">0</div>
+            <div class="chico" th:text="|${reporte.verificados()} comprobantes verificados|">0 verificados</div>
+        </div>
+    </div>
+
+    <section class="tarjeta" th:unless="${#lists.isEmpty(reporte.sinVerificar())}">
+        <h2>🚩 Comprobantes que no coinciden con ningún ingreso</h2>
+        <p class="chico">El cliente mostró una captura, pero el dinero no llegó al celular del negocio. Puede ser una
+            captura falsa o reutilizada, o un pago a otra cuenta.</p>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Código</th><th>Recibido</th><th>Billetera</th><th>Monto</th><th>Enviado por</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${reporte.sinVerificar()}">
+                    <td><a class="mono" th:href="@{/panel/historial/comprobantes/{id}(id=${c.id})}"
+                           th:text="${c.codigo()}">PG-000001</a></td>
+                    <td th:text="${@formatos.fechaHora(c.recibidoEn)}">fecha</td>
+                    <td th:text="${c.billetera == null} ? '—' : ${c.billetera.nombre()}">Yape</td>
+                    <td th:text="${@formatos.monto(c.monto)}">S/ 0.00</td>
+                    <td th:text="${c.nombreRemitente ?: '—'}">trabajador</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="tarjeta">
+        <h2 th:text="${esHoy} ? 'Ingresos de hoy' : |Ingresos del ${@formatos.fecha(fecha)}|">Ingresos de hoy</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Hora</th><th>Billetera</th><th>Monto</th><th>Pagó</th><th>Comprobante</th></tr></thead>
+                <tbody>
+                <tr th:each="i : ${reporte.ingresos()}">
+                    <td th:text="${@formatos.fechaHora(i.recibidoEn)}">hora</td>
+                    <td th:text="${i.billetera.nombre()}">Yape</td>
+                    <td th:text="${@formatos.monto(i.monto)}">S/ 0.00</td>
+                    <td th:text="${i.pagador ?: '—'}">pagador</td>
+                    <td>
+                        <a th:if="${i.comprobanteId != null}" class="etiqueta activo"
+                           th:href="@{/panel/historial/comprobantes/{id}(id=${i.comprobanteId})}"
+                           th:text="|✅ PG-${#numbers.formatInteger(i.comprobanteId, 6)}|">PG</a>
+                        <span th:if="${i.comprobanteId == null}" class="chico">Sin comprobante</span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(reporte.ingresos())}">
+                    <td colspan="5" class="vacio">No hay ingresos registrados este día.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="chico">El reporte se envía por WhatsApp a los administradores con su número registrado a las
+            9:00 p. m., si escribieron al bot en las últimas 24 horas. También lo pueden pedir escribiendo «reporte».</p>
+    </section>
+
+    <section class="tarjeta">
+        <h2>📱 Celulares del negocio</h2>
+        <form th:if="${esAdmin}" class="filtros" th:action="@{/panel/ingresos/dispositivos}" method="post">
+            <div>
+                <label for="nombre">Nombre del celular</label>
+                <input id="nombre" name="nombre" required maxlength="60" placeholder="Celular de caja">
+            </div>
+            <div><button type="submit">Vincular un celular</button></div>
+        </form>
+        <div class="tabla-scroll">
+            <table>
+                <thead><tr><th>Nombre</th><th>Estado</th><th>Modelo</th><th>Último envío</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="d : ${dispositivos}" th:classappend="${!d.activo} ? 'retirado'">
+                    <td th:text="${d.nombre}">Celular</td>
+                    <td>
+                        <span th:if="${d.activo and d.estaVinculado()}" class="etiqueta activo">Vinculado</span>
+                        <span th:if="${d.activo and !d.estaVinculado()}" class="etiqueta pendiente">Esperando código</span>
+                        <span th:unless="${d.activo}" class="etiqueta retirado">Desvinculado</span>
+                    </td>
+                    <td th:text="${d.modelo ?: '—'}">modelo</td>
+                    <td th:text="${d.ultimoContacto == null} ? '—' : ${@formatos.fechaHora(d.ultimoContacto)}">fecha</td>
+                    <td>
+                        <form th:if="${esAdmin and d.activo}" method="post"
+                              th:action="@{/panel/ingresos/dispositivos/{id}/revocar(id=${d.id})}">
+                            <button type="submit" class="peligro">Desvincular</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(dispositivos)}">
+                    <td colspan="5" class="vacio">Todavía no hay celulares vinculados.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="chico">
+            <a th:href="@{/panel/auditoria(categoria='DISPOSITIVOS')}">Ver vinculaciones en la auditoría →</a></p>
+    </section>
+</main>
+</body>
+</html>

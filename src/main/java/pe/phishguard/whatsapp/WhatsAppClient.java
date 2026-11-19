@@ -100,11 +100,26 @@ public class WhatsAppClient {
     }
 
     Map<String, Object> construirMensajeBotones(Destinatario destinatario, String body, List<Opcion> botones) {
+        return construirMensajeBotonesLibres(destinatario, body,
+                botones.stream().map(o -> new Boton(o.id(), o.tituloBoton())).toList());
+    }
+
+    /** Botón con id propio (por ejemplo, "Verificar de nuevo" de un comprobante en particular). */
+    public record Boton(String id, String titulo) {
+    }
+
+    /** Mensaje con botones de id propio. */
+    public void sendBotones(Destinatario destinatario, String body, List<Boton> botones) {
+        enviar("Envío de botones", construirMensajeBotonesLibres(destinatario, body, botones));
+    }
+
+    Map<String, Object> construirMensajeBotonesLibres(Destinatario destinatario, String body, List<Boton> botones) {
         if (botones.isEmpty() || botones.size() > Opcion.MAX_BOTONES) {
             throw new IllegalArgumentException("Un mensaje admite de 1 a 3 botones");
         }
         var lista = botones.stream()
-                .map(b -> Map.of("type", "reply", "reply", Map.of("id", b.id(), "title", b.tituloBoton())))
+                .map(b -> Map.of("type", "reply", "reply", Map.of("id", b.id(),
+                        "title", Opcion.recortar(b.titulo(), Opcion.MAX_TITULO_BOTON))))
                 .toList();
         return interactivo(destinatario, Map.of(
                 "type", "button",

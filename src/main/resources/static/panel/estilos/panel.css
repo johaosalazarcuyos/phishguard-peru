@@ -194,3 +194,6 @@ details.retirar form { margin-top: 8px; display: grid; gap: 6px; min-width: 240p
 .acciones-usuario select { width: auto; padding: 5px 8px; }
 .acciones-usuario button { padding: 5px 10px; font-size: .85rem; }
 .etiqueta.pendiente { background: var(--medio-fondo); color: var(--medio); }
+
+/* Agente móvil: código de vinculación */
+.codigo-grande { font-size: 1.6rem; letter-spacing: 0.15em; }

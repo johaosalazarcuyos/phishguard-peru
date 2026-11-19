@@ -10,5 +10,7 @@ public enum CategoriaAuditoria {
     /** Altas, roles, desactivaciones y restablecimientos de usuarios del panel (HU-18). */
     USUARIOS,
     /** Intentos de manipular al bot de WhatsApp o de obtener datos de otras personas por el chat. */
-    BOT
+    BOT,
+    /** Celulares del negocio (agente móvil): vinculación y desvinculación. */
+    DISPOSITIVOS
 }

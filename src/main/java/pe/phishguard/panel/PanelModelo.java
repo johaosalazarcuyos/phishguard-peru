@@ -6,11 +6,12 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import pe.phishguard.acceso.Rol;
 import pe.phishguard.acceso.UsuariosController;
 import pe.phishguard.historial.HistorialController;
+import pe.phishguard.ingresos.IngresosController;
 import pe.phishguard.listablanca.ListaBlancaController;
 
 /** Datos comunes a las páginas del panel: quién está conectado y qué puede hacer (HU-18). */
 @ControllerAdvice(assignableTypes = {PanelController.class, HistorialController.class, ListaBlancaController.class,
-        UsuariosController.class})
+        UsuariosController.class, IngresosController.class})
 class PanelModelo {
 
     @ModelAttribute("usuarioActual")
