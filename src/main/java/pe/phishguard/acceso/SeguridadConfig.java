@@ -62,7 +62,8 @@ public class SeguridadConfig {
         http
                 .securityContext(c -> c.securityContextRepository(contextRepository))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/webhook/**", "/actuator/health", "/actuator/health/**", "/error", "/")
+                        .requestMatchers("/webhook/**", "/actuator/health", "/actuator/health/**", "/error", "/",
+                                "/privacidad")
                         .permitAll()
                         // Agente móvil: se autentica con su propio token (ver AgenteMovilController), no con sesión
                         .requestMatchers("/api/agente/**").permitAll()

@@ -84,6 +84,17 @@ class PanelSeguridadTest {
     }
 
     @Test
+    void laPoliticaDePrivacidadEsPublicaYNoMuestraElMenuDelPanel() throws Exception {
+        mvc.perform(get("/privacidad")).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Ley N.º 29733")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("PhishGuard Agente")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("/panel/salir"))));
+        // Solo lectura: no acepta formularios
+        mvc.perform(post("/privacidad").with(csrf())).andExpect(status().is4xxClientError());
+    }
+
+    @Test
     void laContrasenaSolaNoBastaHayQueActivarYUsarElSegundoFactor() throws Exception {
         String usuario = crear(Rol.ADMIN);
         MockHttpSession sesion = login(usuario, CLAVE);

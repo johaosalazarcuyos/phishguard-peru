@@ -197,3 +197,9 @@ details.retirar form { margin-top: 8px; display: grid; gap: 6px; min-width: 240p
 
 /* Agente móvil: código de vinculación */
 .codigo-grande { font-size: 1.6rem; letter-spacing: 0.15em; }
+
+/* Política de privacidad pública */
+.legal { max-width: 860px; }
+.legal .tarjeta { margin-bottom: 16px; }
+.legal ul { padding-left: 20px; }
+.legal li { margin-bottom: 6px; }

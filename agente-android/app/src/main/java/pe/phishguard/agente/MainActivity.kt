@@ -1,8 +1,11 @@
 package pe.phishguard.agente
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
@@ -18,13 +21,14 @@ import androidx.core.view.WindowInsetsCompat
 
 /**
  * Pantalla única del agente: vincular el celular con el panel (código de 8 caracteres), dar el permiso para leer
- * notificaciones y ver el estado de los envíos.
+ * notificaciones, quitar la app del ahorro de batería y ver el estado de los envíos.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var ajustes: Ajustes
     private lateinit var estado: TextView
     private lateinit var permiso: Button
+    private lateinit var bateria: LinearLayout
     private lateinit var bloqueVincular: LinearLayout
     private lateinit var url: EditText
     private lateinit var codigo: EditText
@@ -38,6 +42,17 @@ class MainActivity : AppCompatActivity() {
         estado = TextView(this).apply { textSize = 16f }
         permiso = boton("1. Dar permiso para leer notificaciones") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        bateria = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(boton("Quitar el ahorro de batería") { pedirSinRestriccionDeBateria() })
+            addView(texto("Si tu celular es Samsung, Xiaomi, Huawei u Oppo, entra también a «Ajustes de la app» → " +
+                    "Batería y elige «Sin restricciones» (o activa «Inicio automático»). Si no, el celular puede " +
+                    "detener la app y los pagos dejarán de llegar al panel."))
+            addView(boton("Abrir ajustes de la app") {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            })
         }
 
         url = EditText(this).apply {
@@ -64,6 +79,7 @@ class MainActivity : AppCompatActivity() {
 
         raiz.addView(estado)
         raiz.addView(permiso)
+        raiz.addView(bateria)
         raiz.addView(bloqueVincular)
         raiz.addView(acciones)
         raiz.addView(texto("\nPrivacidad: esta app solo envía al panel las notificaciones que mencionan Yape o Plin " +
@@ -92,17 +108,34 @@ class MainActivity : AppCompatActivity() {
     private fun tienePermiso(): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
 
+    /** true si Android no va a dormir la app por ahorro de batería (Doze y optimización de la app). */
+    private fun sinRestriccionDeBateria(): Boolean =
+        (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+
+    private fun pedirSinRestriccionDeBateria() {
+        try {
+            // Diálogo del sistema: «¿Permitir que la app se ejecute siempre en segundo plano?»
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) {
+            // Algunas marcas quitan ese diálogo: se abre la lista general de optimización de batería
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
     private fun refrescar() {
         val vinculado = ajustes.vinculado
         val conPermiso = tienePermiso()
+        val conBateria = sinRestriccionDeBateria()
         estado.text = buildString {
             append(if (conPermiso) "✅ Permiso de notificaciones activo\n" else "⚠️ Falta el permiso de notificaciones\n")
+            append(if (conBateria) "✅ Sin ahorro de batería\n" else "⚠️ El ahorro de batería puede detener la app\n")
             append(if (vinculado) "✅ Vinculado con el panel\n" else "⚠️ Sin vincular\n")
             append("Pendientes de enviar: ${Cola(this@MainActivity).tamano()}\n")
             ajustes.ultimoEnvio?.let { append("Último envío: $it\n") }
-            if (vinculado && conPermiso) append("\nTodo listo: los pagos de Yape y Plin llegarán al panel.")
+            if (vinculado && conPermiso && conBateria) append("\nTodo listo: los pagos de Yape y Plin llegarán al panel.")
         }
         permiso.visibility = if (conPermiso) View.GONE else View.VISIBLE
+        bateria.visibility = if (conBateria) View.GONE else View.VISIBLE
         bloqueVincular.visibility = if (vinculado) View.GONE else View.VISIBLE
         acciones.visibility = if (vinculado) View.VISIBLE else View.GONE
     }

@@ -20,6 +20,9 @@ Yape no tiene una API pública para consultar ingresos; por eso se usan las noti
 
 ## Usar
 1. Abrir la app y tocar **«Dar permiso para leer notificaciones»**. En Ajustes, activar *PhishGuard Agente*.
+   Luego tocar **«Quitar el ahorro de batería»** y aceptar. En Samsung, Xiaomi, Huawei u Oppo, además:
+   **«Abrir ajustes de la app» → Batería → «Sin restricciones»** (o activar «Inicio automático»). Sin esto, el
+   celular puede detener la app en segundo plano y los pagos dejan de llegar.
 2. En el panel web: **Ingresos → Celulares del negocio → «Vincular un celular»**. Aparece un código de 8 caracteres
    (vence en 10 minutos y sirve una sola vez).
 3. Escribir el código en la app y tocar **Vincular**.

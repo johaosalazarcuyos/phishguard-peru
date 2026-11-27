@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Política de privacidad · PhishGuard Perú</title>
+    <link rel="stylesheet" th:href="@{/panel/estilos/panel.css}">
+</head>
+<body>
+<main class="contenido legal">
+    <h1>Política de privacidad de PhishGuard Perú</h1>
+    <p class="sub">Última actualización: 26 de noviembre de 2026</p>
+
+    <section class="tarjeta">
+        <h2>1. Quiénes somos</h2>
+        <p>PhishGuard Perú es un proyecto académico del Grupo 04 de la Universidad San Ignacio de Loyola (USIL).
+            Es un asistente de WhatsApp que ayuda a pequeños negocios y a sus clientes a detectar estafas
+            (enlaces falsos, mensajes de suplantación y comprobantes de pago adulterados) y a confirmar si un pago
+            por Yape o Plin llegó de verdad. El responsable del tratamiento de los datos es el equipo del proyecto.</p>
+    </section>
+
+    <section class="tarjeta">
+        <h2>2. Qué datos tratamos y para qué</h2>
+        <table>
+            <thead><tr><th>Dato</th><th>De dónde viene</th><th>Para qué se usa</th></tr></thead>
+            <tbody>
+            <tr><td>Número de WhatsApp y nombre de perfil</td><td>Al escribirle al bot</td>
+                <td>Responderte, saludarte por tu nombre y que solo tú consultes tus envíos</td></tr>
+            <tr><td>Mensajes y enlaces que envías</td><td>Tú, por WhatsApp</td>
+                <td>Analizar si son una posible estafa</td></tr>
+            <tr><td>Capturas de comprobantes de pago</td><td>Tú, por WhatsApp</td>
+                <td>Leer el monto, la fecha y el número de operación, detectar señales de edición y verificar
+                    el pago</td></tr>
+            <tr><td>Notificaciones de ingreso de Yape y Plin (monto, hora y nombre de quien pagó)</td>
+                <td>La app PhishGuard Agente, instalada solo en el celular del negocio con permiso de su dueño</td>
+                <td>Confirmar que el pago de un comprobante llegó y preparar el reporte diario de ingresos</td></tr>
+            <tr><td>Usuario, nombre, teléfono y acciones de quienes usan el panel</td><td>El panel administrador</td>
+                <td>Controlar el acceso y dejar registro de auditoría</td></tr>
+            </tbody>
+        </table>
+        <p>La app del celular <strong>solo</strong> envía las notificaciones que mencionan Yape o Plin y un monto
+            en soles. No lee ni envía chats, correos ni otras notificaciones. Nunca pedimos claves, códigos de
+            verificación ni datos de tarjetas.</p>
+    </section>
+
+    <section class="tarjeta">
+        <h2>3. Quién ve los datos</h2>
+        <ul>
+            <li>Solo los responsables del negocio, en el panel administrador, que exige contraseña y un código
+                temporal del celular (doble factor). Cada consulta queda registrada.</li>
+            <li>El bot nunca entrega datos de una persona a otra: cada cliente solo puede consultar sus propios
+                envíos.</li>
+            <li>No vendemos ni compartimos datos con fines comerciales.</li>
+        </ul>
+    </section>
+
+    <section class="tarjeta">
+        <h2>4. Servicios de terceros</h2>
+        <ul>
+            <li><strong>WhatsApp Business Platform (Meta)</strong>: transporta los mensajes entre tú y el bot.</li>
+            <li><strong>Servicio de lectura de texto (OCR)</strong>: recibe la imagen del comprobante solo para
+                extraer su texto.</li>
+            <li><strong>Render</strong> (servidor) y <strong>Neon</strong> (base de datos PostgreSQL): alojan la
+                aplicación y los datos, con conexiones cifradas.</li>
+        </ul>
+    </section>
+
+    <section class="tarjeta">
+        <h2>5. Cuánto tiempo se guardan</h2>
+        <p>Los datos se conservan mientras dure el proyecto académico y se eliminan al terminar, o antes si lo
+            solicitas. El registro de auditoría se conserva el mismo tiempo para poder demostrar quién accedió a
+            cada dato.</p>
+    </section>
+
+    <section class="tarjeta">
+        <h2>6. Tus derechos (Ley N.º 29733)</h2>
+        <p>Puedes pedir acceso, rectificación, cancelación u oposición al tratamiento de tus datos (derechos ARCO).
+            Para hacerlo, contacta al negocio que te atiende con PhishGuard<span th:if="${!#strings.isEmpty(contacto)}">, o escríbenos a
+                <strong th:text="${contacto}">contacto</strong></span>.
+            Responderemos en un plazo máximo de 10 días hábiles.</p>
+        <p>También puedes acudir a la Autoridad Nacional de Protección de Datos Personales del Ministerio de
+            Justicia y Derechos Humanos.</p>
+    </section>
+
+    <section class="tarjeta">
+        <h2>7. Seguridad</h2>
+        <p>Toda comunicación viaja cifrada (HTTPS). Las contraseñas y los tokens de los celulares vinculados se
+            guardan solo como hash. El celular del negocio puede desvincularse en cualquier momento desde el
+            panel, y su acceso deja de funcionar al instante.</p>
+    </section>
+</main>
+</body>
+</html>
